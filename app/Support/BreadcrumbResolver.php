@@ -161,12 +161,15 @@ class BreadcrumbResolver
                 ['label' => 'Konfirmasi Presensi', 'url' => null],
             ],
 
-            // Profil & Notifikasi
+            // Profil, Notifikasi & Tentang Aplikasi
             'profile.index' => [
                 ['label' => 'Profil & Akun', 'url' => null],
             ],
             'notifications.index' => [
                 ['label' => 'Notifikasi', 'url' => null],
+            ],
+            'about.index' => [
+                ['label' => 'Tentang Aplikasi', 'url' => null],
             ],
 
             // Fallback otomatis untuk halaman baru

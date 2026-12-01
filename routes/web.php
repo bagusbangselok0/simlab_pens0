@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AboutController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\JadwalLabController;
 use App\Http\Controllers\LogbookApprovalController;
@@ -63,9 +64,10 @@ Route::middleware(['signed', 'throttle:public-logbook-sign'])
 // 3. Authenticated Routes (Harus login)
 Route::middleware('auth')->group(function () {
 
-    // Logout & Dashboard Utama
+    // Logout, Dashboard Utama & Tentang Aplikasi
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/tentang', [AboutController::class, 'index'])->name('about.index');
 
     Route::get('/signatures/user/{user}', [PrivateSignatureController::class, 'showUserSignature'])
         ->name('signatures.user.show');

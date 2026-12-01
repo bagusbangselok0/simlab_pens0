@@ -229,6 +229,15 @@
                         </a>
                     </li>
                 @endif
+
+                <li class="sidebar-title">Informasi</li>
+
+                <li class="sidebar-item @if (request()->routeIs('about.*')) active @endif">
+                    <a href="{{ route('about.index') }}" class="sidebar-link">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <span>Tentang Aplikasi</span>
+                    </a>
+                </li>
             </ul>
         </div>
     </div>
