@@ -2,16 +2,40 @@
     /* Compact Hero Banner Styling */
     .hero-banner {
         background-color: var(--bs-card-bg, #ffffff);
+        background-image:
+            radial-gradient(ellipse 52% 135% at 88% 28%, rgba(16, 185, 129, 0.11) 0%, rgba(20, 184, 166, 0.05) 48%, rgba(16, 185, 129, 0) 78%),
+            linear-gradient(100deg, #ffffff 0%, #fbfdff 48%, #f1fbf7 80%, #e7f7f0 100%);
         border: 1px solid rgba(15, 23, 42, 0.08);
         border-radius: 16px;
         padding: 1.2rem 1.45rem;
         color: var(--bs-body-color);
         position: relative;
+        z-index: 5;
         overflow: visible;
         box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
 
+    .hero-banner::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        z-index: 0;
+        background: linear-gradient(135deg, rgba(15, 23, 42, 0.055) 0%, rgba(13, 148, 136, 0.09) 100%);
+        -webkit-mask-image: url("{{ asset('images/logo/SIMLAB_icon.png') }}");
+        mask-image: url("{{ asset('images/logo/SIMLAB_icon.png') }}");
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-size: 330px auto;
+        mask-size: 330px auto;
+        -webkit-mask-position: 84% 48%;
+        mask-position: 84% 48%;
+    }
+
     .hero-banner-inner {
+        position: relative;
+        z-index: 1;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -146,9 +170,16 @@
     }
 
     [data-bs-theme="dark"] .hero-banner {
-        background-color: #1e1e2d;
-        border-color: rgba(255, 255, 255, 0.08);
+        background-color: #1b1e2c;
+        background-image:
+            radial-gradient(ellipse 54% 135% at 88% 28%, rgba(16, 185, 129, 0.18) 0%, rgba(20, 184, 166, 0.08) 48%, rgba(16, 185, 129, 0) 78%),
+            linear-gradient(100deg, #1b1e2c 0%, #1c2130 48%, #162933 80%, #132f37 100%);
+        border-color: rgba(255, 255, 255, 0.09);
         box-shadow: none;
+    }
+
+    [data-bs-theme="dark"] .hero-banner::before {
+        background: linear-gradient(135deg, rgba(226, 232, 240, 0.095) 0%, rgba(148, 163, 184, 0.075) 55%, rgba(94, 234, 212, 0.095) 100%);
     }
 
     [data-bs-theme="dark"] .hero-date-tile {
@@ -176,7 +207,23 @@
         border-color: rgba(147, 197, 253, 0.34);
     }
 
+    @media (max-width: 991.98px) {
+        .hero-banner::before {
+            -webkit-mask-size: 265px auto;
+            mask-size: 265px auto;
+            -webkit-mask-position: 86% 48%;
+            mask-position: 86% 48%;
+        }
+    }
+
     @media (max-width: 767.98px) {
+        .hero-banner::before {
+            -webkit-mask-size: 230px auto;
+            mask-size: 230px auto;
+            -webkit-mask-position: right -24px top -18px;
+            mask-position: right -24px top -18px;
+        }
+
         .hero-banner-inner {
             flex-direction: column;
             align-items: stretch;
@@ -202,6 +249,14 @@
         .hero-banner {
             padding: 0.95rem 1rem !important;
             border-radius: 14px;
+        }
+
+        .hero-banner::before {
+            -webkit-mask-size: 195px auto;
+            mask-size: 195px auto;
+            -webkit-mask-position: right -34px top -24px;
+            mask-position: right -34px top -24px;
+            opacity: 0.85;
         }
 
         .hero-banner-inner {
