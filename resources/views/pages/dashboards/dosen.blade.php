@@ -1,57 +1,8 @@
 @extends('layouts.app')
 
 @section('styles')
+    @include('pages.dashboards.partials.compact-hero-styles')
     <style>
-        .dashboard-hero {
-            position: relative;
-            overflow: hidden;
-            border: 0;
-            border-radius: 24px;
-            background: linear-gradient(135deg, #0f766e 0%, #2563eb 48%, #7c3aed 100%);
-            color: #ffffff;
-            box-shadow: 0 18px 40px rgba(37, 99, 235, 0.22);
-        }
-
-        .dashboard-hero::before,
-        .dashboard-hero::after {
-            content: '';
-            position: absolute;
-            border-radius: 50%;
-            pointer-events: none;
-            background: radial-gradient(circle, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 70%);
-        }
-
-        .dashboard-hero::before {
-            width: 280px;
-            height: 280px;
-            top: -90px;
-            right: -40px;
-        }
-
-        .dashboard-hero::after {
-            width: 220px;
-            height: 220px;
-            bottom: -80px;
-            left: -30px;
-        }
-
-        .dashboard-chip {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.45rem 0.85rem;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.18);
-            backdrop-filter: blur(8px);
-            color: #ffffff;
-            font-size: 0.82rem;
-            font-weight: 600;
-            border: 1px solid rgba(255, 255, 255, 0.22);
-        }
-
-        .dashboard-chip-soft {
-            background: rgba(255, 255, 255, 0.14);
-        }
-
         .highlight-pending-card {
             border: 2px solid #ff9f43 !important;
             background-color: #fffaf0 !important;
@@ -221,11 +172,87 @@
             color: #4f46e5;
         }
 
-        @media (max-width: 1199.98px) {
-            .dashboard-hero .card-body {
-                padding: 1.5rem !important;
-            }
+        .today-widget-item {
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 0.85rem 1rem;
+            background-color: #f8fafc;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
 
+        .today-widget-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+        }
+
+        .today-time-pill {
+            color: var(--bs-primary, #435ebe);
+            font-weight: 700;
+            font-size: 0.82rem;
+        }
+
+        .today-room-pill {
+            background-color: rgba(var(--bs-primary-rgb), 0.12);
+            color: var(--bs-primary, #435ebe);
+            border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+            font-weight: 600;
+            font-size: 0.74rem;
+        }
+
+        .today-meta-chip {
+            background-color: #eef2ff;
+            color: #3730a3;
+            border: 1px solid #c7d2fe;
+            font-size: 0.72rem;
+        }
+
+        .today-subtext {
+            color: #475569;
+        }
+
+        .today-empty-box {
+            border: 1px dashed #cbd5e1;
+            border-radius: 14px;
+            background-color: #f8fafc;
+        }
+
+        [data-bs-theme="dark"] .today-widget-item {
+            background-color: #232336;
+            border-color: rgba(255, 255, 255, 0.09);
+        }
+
+        [data-bs-theme="dark"] .today-time-pill {
+            color: #93c5fd !important;
+        }
+
+        [data-bs-theme="dark"] .today-room-pill {
+            background-color: rgba(99, 102, 241, 0.22);
+            color: #bfdbfe !important;
+            border-color: rgba(147, 197, 253, 0.34);
+        }
+
+        [data-bs-theme="dark"] .today-meta-chip {
+            background-color: rgba(129, 140, 248, 0.18);
+            color: #e0e7ff;
+            border-color: rgba(129, 140, 248, 0.34);
+        }
+
+        [data-bs-theme="dark"] .today-subtext {
+            color: #94a3b8;
+        }
+
+        [data-bs-theme="dark"] .today-empty-box {
+            background-color: #181826;
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+
+        .today-day-badge {
+            width: auto !important;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        @media (max-width: 1199.98px) {
             .dashboard-stat-card .card-body {
                 padding: 1rem !important;
             }
@@ -247,28 +274,6 @@
         }
 
         @media (max-width: 767.98px) {
-            .dashboard-hero {
-                border-radius: 18px;
-            }
-
-            .dashboard-hero h3 {
-                font-size: 1.35rem;
-            }
-
-            .dashboard-hero p {
-                font-size: 0.9rem;
-                line-height: 1.5;
-            }
-
-            .dashboard-hero .d-flex.flex-wrap {
-                width: 100%;
-            }
-
-            .dashboard-chip {
-                font-size: 0.75rem;
-                padding: 0.4rem 0.65rem;
-            }
-
             .dashboard-section-card .card-header {
                 align-items: flex-start !important;
                 flex-wrap: wrap;
@@ -314,19 +319,6 @@
                 font-size: 1.2rem !important;
             }
 
-            .dashboard-hero .card-body {
-                padding: 1.25rem !important;
-            }
-
-            .dashboard-hero .dashboard-chip:first-child {
-                white-space: normal;
-            }
-
-            .dashboard-hero .d-flex.flex-wrap .dashboard-chip {
-                flex: 1 1 auto;
-                justify-content: center;
-            }
-
             .dashboard-section-card .card-body {
                 padding: 0.85rem 0.75rem !important;
             }
@@ -370,41 +362,90 @@
 @endsection
 
 @section('content')
+    @php
+        $nowHero = \Carbon\Carbon::now('Asia/Jakarta')->locale('id');
+    @endphp
+
     {{-- ===== HEADER SELAMAT DATANG ===== --}}
-    <div class="card border-0 shadow-sm dashboard-hero mb-4">
-        <div class="card-body p-4 p-md-5 position-relative">
-            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
-                <div>
-                    <span class="dashboard-chip mb-3">
-                        <i class="bi bi-person-badge me-2"></i>
-                        {{ $is_kalab_dosen ? 'Area Kepala Laboratorium (Kalab)' : 'Area Dosen Pengampu Praktikum' }}
-                    </span>
-                    <h3 class="fw-bold mb-2">Halo, {{ $user->full_name }} 👋</h3>
-                    <p class="mb-0 text-white-50">
-                        @if ($is_kalab_dosen && $my_lab_managers->isNotEmpty())
-                            Memantau aktivitas & persetujuan peminjaman untuk:
-                            <strong class="text-white">
-                                {{ $my_lab_managers->pluck('lab.nama_lab')->filter()->join(', ') }}
-                                ({{ $my_lab_managers->pluck('lab.kode_lab')->filter()->join(', ') }})
-                            </strong>
-                        @elseif ($is_kalab_dosen)
-                            Pantau pengajuan laboratorium, kelola persetujuan, dan pastikan aktivitas lab tetap terkontrol.
-                        @else
-                            Kelola pengesahan logbook praktikum mata kuliah yang Anda ampu serta pantau jadwal penggunaan
-                            laboratorium.
-                        @endif
-                    </p>
+    <div class="hero-banner mb-4">
+        <div class="hero-banner-inner">
+            <div class="hero-identity">
+                <div class="hero-date-tile" aria-hidden="true">
+                    <span id="hero-date-month" class="hero-date-month">{{ strtoupper($nowHero->translatedFormat('M')) }}</span>
+                    <span id="hero-date-day" class="hero-date-day">{{ $nowHero->format('d') }}</span>
                 </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <span id="dashboard-date" class="dashboard-chip dashboard-chip-soft">
-                        <i
-                            class="bi bi-calendar3 me-2"></i>{{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}
-                    </span>
-                    <span id="dashboard-time" class="dashboard-chip dashboard-chip-soft">
-                        <i class="bi bi-clock-history me-2"></i>{{ \Carbon\Carbon::now()->translatedFormat('H:i') }} WIB
-                    </span>
+                <div class="hero-header-stack">
+                    <div class="hero-meta-row">
+                        <span id="dashboard-day-time" class="hero-meta-time">
+                            {{ $nowHero->translatedFormat('l') }} &middot; {{ $nowHero->format('H.i') }} WIB
+                        </span>
+                        <span class="hero-role-badge">
+                            {{ $is_kalab_dosen ? 'Kepala Laboratorium' : 'Dosen Pengampu' }}
+                        </span>
+                    </div>
+                    <h4 class="hero-greeting">
+                        Halo, {{ $user->nama_asli ?? $user->full_name }}
+                    </h4>
                 </div>
+                <p class="hero-subtitle">
+                    @if ($is_kalab_dosen && $my_lab_managers->isNotEmpty())
+                        Kepala Lab: <strong>{{ $my_lab_managers->pluck('lab.nama_lab')->filter()->join(', ') }} ({{ $my_lab_managers->pluck('lab.kode_lab')->filter()->join(', ') }})</strong>
+                    @elseif ($is_kalab_dosen)
+                        Pantau pengajuan laboratorium, persetujuan Kalab, dan jadwal mengajar Anda.
+                    @else
+                        Kelola pengesahan logbook praktikum dan pantau jadwal mengajar Anda.
+                    @endif
+                </p>
             </div>
+
+            @if ($is_kalab_dosen)
+                <div class="dropdown hero-cta-wrap">
+                    <button class="btn btn-primary hero-cta-btn dropdown-toggle"
+                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-check2-square"></i>
+                        <span>Tinjau Persetujuan</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">
+                        <li>
+                            <a class="dropdown-item py-2 px-3 rounded-3 d-flex align-items-center justify-content-between gap-3" href="{{ route('approval.index') }}">
+                                <span class="d-flex align-items-center gap-2">
+                                    <span class="icon-box-shape icon-bg-amber" style="width: 34px; height: 34px; font-size: 1rem;">
+                                        <i class="bi bi-check2-square"></i>
+                                    </span>
+                                    <span class="fw-semibold">Approval Peminjaman</span>
+                                </span>
+                                @if ($pending_kalab > 0)
+                                    <span class="badge bg-warning text-dark rounded-pill">{{ $pending_kalab }}</span>
+                                @endif
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li>
+                            <a class="dropdown-item py-2 px-3 rounded-3 d-flex align-items-center justify-content-between gap-3" href="{{ route('logbook.approval.index') }}">
+                                <span class="d-flex align-items-center gap-2">
+                                    <span class="icon-box-shape icon-bg-blue" style="width: 34px; height: 34px; font-size: 1rem;">
+                                        <i class="bi bi-pen-fill"></i>
+                                    </span>
+                                    <span class="fw-semibold">Approval Logbook</span>
+                                </span>
+                                @if ($logbook_pending_dosen > 0)
+                                    <span class="badge bg-primary rounded-pill">{{ $logbook_pending_dosen }}</span>
+                                @endif
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            @else
+                <div class="hero-cta-wrap">
+                    <a href="{{ route('logbook.approval.index') }}" class="btn btn-primary hero-cta-btn">
+                        <i class="bi bi-pen-fill"></i>
+                        <span>Approval Logbook</span>
+                        @if ($logbook_pending_dosen > 0)
+                            <span class="badge bg-warning text-dark rounded-pill">{{ $logbook_pending_dosen }}</span>
+                        @endif
+                    </a>
+                </div>
+            @endif
         </div>
     </div>
 
@@ -462,6 +503,18 @@
                                     </div>
                                 </a>
                             </div>
+                            <div class="col-12 col-sm-6 col-md-4">
+                                <a href="{{ route('inventaris-ruangan.index') }}"
+                                    class="btn btn-outline-primary w-100 text-start py-2.5 px-2 px-sm-3 d-flex align-items-center quick-action-card">
+                                    <div class="icon-box-shape icon-bg-indigo me-2 me-sm-3">
+                                        <i class="bi bi-box-seam-fill"></i>
+                                    </div>
+                                    <div class="text-truncate">
+                                        <h6 class="mb-0 fw-bold text-truncate">Daftar Inventaris (DIR)</h6>
+                                        <small class="text-muted text-truncate d-none d-sm-block">Inventaris Ruang Lab</small>
+                                    </div>
+                                </a>
+                            </div>
                         @endif
                         <div class="col-12 col-sm-6 col-md-4">
                             <a href="{{ route('logbook.approval.index') }}"
@@ -507,7 +560,96 @@
         </div>
     </section>
 
-    @if (!$is_kalab_dosen)
+    {{-- ===== JADWAL MENGAJAR HARI INI ===== --}}
+    <section class="row mb-4">
+        <div class="col-12">
+            <div class="card dashboard-section-card mb-0">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 pb-2 px-3 px-sm-4">
+                    <div>
+                        <h5 class="card-title fs-6 fs-sm-5 mb-0 d-flex align-items-center flex-wrap gap-2">
+                            <span><i class="bi bi-calendar-day-fill text-primary me-2"></i>Jadwal Mengajar Hari Ini</span>
+                            <span class="badge today-day-badge {{ $today_hari_name ? 'bg-primary' : 'bg-secondary' }}">
+                                {{ $today_hari_name ?? 'Akhir Pekan' }}
+                            </span>
+                        </h5>
+                        <small class="text-muted">
+                            @if ($active_periode_jadwal)
+                                {{ $active_periode_jadwal->nama_periode }}
+                            @else
+                                Belum ada periode jadwal aktif
+                            @endif
+                        </small>
+                    </div>
+                    <a href="{{ route('jadwal-lab.index') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                        <i class="bi bi-calendar-week me-1"></i>Lihat Jadwal Saya
+                    </a>
+                </div>
+                <div class="card-body pt-2">
+                    @if ($jadwal_hari_ini_dosen->isNotEmpty())
+                        <div class="row g-2 g-sm-3">
+                            @foreach ($jadwal_hari_ini_dosen as $jadwalItem)
+                                <div class="col-12 col-md-6 col-xl-4">
+                                    <div class="today-widget-item h-100 d-flex flex-column justify-content-between">
+                                        <div>
+                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                                                <span class="today-time-pill text-nowrap">
+                                                    <i class="bi bi-clock me-1"></i>{{ $jadwalItem->waktu_mulai }} – {{ $jadwalItem->waktu_berakhir }}
+                                                </span>
+                                                <span class="badge today-room-pill">
+                                                    {{ $jadwalItem->nama_ruangan }}
+                                                </span>
+                                            </div>
+                                            <h6 class="fw-bold mb-2">{{ $jadwalItem->mata_kuliah }}</h6>
+                                            <div class="d-flex flex-wrap gap-1">
+                                                @if ($jadwalItem->jenis)
+                                                    <span class="badge bg-primary" style="font-size: 0.72rem;">{{ $jadwalItem->jenis }}</span>
+                                                @endif
+                                                @if ($jadwalItem->kelas)
+                                                    <span class="badge today-meta-chip">{{ $jadwalItem->kelas }}</span>
+                                                @endif
+                                                @if ($jadwalItem->program_studi)
+                                                    <span class="badge today-meta-chip">{{ $jadwalItem->program_studi }}</span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        @if (trim((string) $jadwalItem->catatan) !== '')
+                                            <div class="small today-subtext mt-2 pt-2 border-top">
+                                                <i class="bi bi-sticky me-1"></i>{{ $jadwalItem->catatan }}
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <div class="today-empty-box text-center py-4 px-3">
+                            <i class="bi bi-calendar2-check fs-3 text-muted d-block mb-1"></i>
+                            <div class="fw-semibold">
+                                @if (!$today_hari_name)
+                                    Tidak ada jadwal perkuliahan laboratorium di hari libur.
+                                @elseif (!$active_periode_jadwal)
+                                    Periode jadwal perkuliahan aktif belum dipublikasikan.
+                                @else
+                                    Tidak ada jadwal mengajar Anda pada hari {{ $today_hari_name }}.
+                                @endif
+                            </div>
+                            <small class="today-subtext">Buka halaman Jadwal Lab untuk melihat jadwal mingguan lengkap Anda.</small>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if ($has_dosen_logbook_section)
+        @if ($is_kalab_dosen)
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h6 class="mb-0 text-muted fw-bold d-flex align-items-center">
+                    <i class="bi bi-journal-check me-2 text-primary"></i>Logbook Praktikum yang Anda Ampu
+                </h6>
+                <small class="text-muted fst-italic">Praktikum terhubung dengan Anda sebagai dosen pengampu</small>
+            </div>
+        @endif
         {{-- ===== STATISTIK & ANTRIAN LOGBOOK DOSEN PENGAMPU ===== --}}
         <section class="row mb-4">
             <div class="col-12 col-sm-6 col-lg-3 mb-3">
@@ -635,7 +777,9 @@
                 </div>
             </div>
         </section>
-    @else
+    @endif
+
+    @if ($is_kalab_dosen)
         {{-- ===== KARTU STATISTIK LAB KALAB ===== --}}
         <div class="d-flex align-items-center justify-content-between mb-3">
             <h6 class="mb-0 text-muted fw-bold d-flex align-items-center">
@@ -993,35 +1137,8 @@
 @endsection
 
 @section('scripts')
+    @include('pages.dashboards.partials.compact-hero-clock-script')
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const dateEl = document.getElementById('dashboard-date');
-            const timeEl = document.getElementById('dashboard-time');
-
-            if (dateEl && timeEl) {
-                const dateFormatter = new Intl.DateTimeFormat('id-ID', {
-                    day: '2-digit',
-                    month: 'long',
-                    year: 'numeric'
-                });
-                const timeFormatter = new Intl.DateTimeFormat('id-ID', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false
-                });
-
-                const updateClock = () => {
-                    const now = new Date();
-                    dateEl.innerHTML = '<i class="bi bi-calendar3 me-2"></i>' + dateFormatter.format(now);
-                    timeEl.innerHTML = '<i class="bi bi-clock-history me-2"></i>' + timeFormatter.format(now) +
-                        ' WIB';
-                };
-
-                updateClock();
-                setInterval(updateClock, 1000);
-            }
-        });
-
         @if ($is_kalab_dosen)
             // ==========================================
             // 1. Grafik Tren Peminjaman Lab (Area Chart)

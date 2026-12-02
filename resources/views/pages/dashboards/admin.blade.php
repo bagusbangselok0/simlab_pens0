@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('styles')
+    @include('pages.dashboards.partials.compact-hero-styles')
     <style>
         .highlight-pending-card {
             border: 2px solid #ff9f43 !important;
@@ -175,10 +176,69 @@
 @endsection
 
 @section('content')
+    @php
+        $nowHero = \Carbon\Carbon::now('Asia/Jakarta')->locale('id');
+    @endphp
+
     {{-- ===== HEADER DASHBOARD ===== --}}
-    <div class="page-heading mb-3">
-        <h3>Dashboard Admin</h3>
-        <p class="text-subtitle text-muted mb-0">Selamat datang kembali, <strong>{{ $user->full_name }}</strong>! Pusat kendali, pengawasan operasional, dan ringkasan sistem SIMLAB.</p>
+    <div class="hero-banner mb-4">
+        <div class="hero-banner-inner">
+            <div class="hero-identity">
+                <div class="hero-date-tile" aria-hidden="true">
+                    <span id="hero-date-month" class="hero-date-month">{{ strtoupper($nowHero->translatedFormat('M')) }}</span>
+                    <span id="hero-date-day" class="hero-date-day">{{ $nowHero->format('d') }}</span>
+                </div>
+                <div class="hero-header-stack">
+                    <div class="hero-meta-row">
+                        <span id="dashboard-day-time" class="hero-meta-time">
+                            {{ $nowHero->translatedFormat('l') }} &middot; {{ $nowHero->format('H.i') }} WIB
+                        </span>
+                        <span class="hero-role-badge">Administrator</span>
+                    </div>
+                    <h4 class="hero-greeting">
+                        Halo, {{ $user->nama_asli ?? $user->full_name }}
+                    </h4>
+                </div>
+                <p class="hero-subtitle">
+                    Pusat kendali, pengawasan operasional, dan ringkasan sistem SIMLAB.
+                </p>
+            </div>
+
+            <div class="dropdown hero-cta-wrap">
+                <button class="btn btn-primary hero-cta-btn dropdown-toggle"
+                    type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-sliders"></i>
+                    <span>Kelola Sistem</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">
+                    <li>
+                        <a class="dropdown-item py-2 px-3 rounded-3 d-flex align-items-center gap-2" href="{{ route('settings.index') }}">
+                            <span class="icon-box-shape icon-bg-indigo" style="width: 34px; height: 34px; font-size: 1rem;">
+                                <i class="bi bi-gear-fill"></i>
+                            </span>
+                            <span class="fw-semibold">Pengaturan Sistem</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-2 px-3 rounded-3 d-flex align-items-center gap-2" href="{{ route('admin.signatures.index') }}">
+                            <span class="icon-box-shape icon-bg-amber" style="width: 34px; height: 34px; font-size: 1rem;">
+                                <i class="bi bi-patch-check-fill"></i>
+                            </span>
+                            <span class="fw-semibold">Verifikasi TTD</span>
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider my-1"></li>
+                    <li>
+                        <a class="dropdown-item py-2 px-3 rounded-3 d-flex align-items-center gap-2" href="{{ route('users.index') }}">
+                            <span class="icon-box-shape icon-bg-purple" style="width: 34px; height: 34px; font-size: 1rem;">
+                                <i class="bi bi-people-fill"></i>
+                            </span>
+                            <span class="fw-semibold">Kelola Users</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
     </div>
 
     {{-- ===== QUICK ACTIONS ===== --}}
@@ -740,6 +800,7 @@
 @endsection
 
 @section('scripts')
+    @include('pages.dashboards.partials.compact-hero-clock-script')
 <script>
     // Grafik Bar: Jumlah Peminjaman per Laboratorium
     const labNames  = @json($peminjaman_per_lab->pluck('nama_lab'));

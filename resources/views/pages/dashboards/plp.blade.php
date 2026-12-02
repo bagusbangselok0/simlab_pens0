@@ -1,57 +1,8 @@
 @extends('layouts.app')
 
 @section('styles')
+    @include('pages.dashboards.partials.compact-hero-styles')
     <style>
-        .dashboard-hero {
-            position: relative;
-            overflow: hidden;
-            border: 0;
-            border-radius: 24px;
-            background: linear-gradient(135deg, #1d4ed8 0%, #4f46e5 45%, #7c3aed 100%);
-            color: #ffffff;
-            box-shadow: 0 18px 40px rgba(79, 70, 229, 0.22);
-        }
-
-        .dashboard-hero::before,
-        .dashboard-hero::after {
-            content: '';
-            position: absolute;
-            border-radius: 50%;
-            pointer-events: none;
-            background: radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 70%);
-        }
-
-        .dashboard-hero::before {
-            width: 280px;
-            height: 280px;
-            top: -90px;
-            right: -40px;
-        }
-
-        .dashboard-hero::after {
-            width: 220px;
-            height: 220px;
-            bottom: -80px;
-            left: -30px;
-        }
-
-        .dashboard-chip {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.45rem 0.85rem;
-            border-radius: 999px;
-            background: rgba(255,255,255,0.18);
-            backdrop-filter: blur(8px);
-            color: #ffffff;
-            font-size: 0.82rem;
-            font-weight: 600;
-            border: 1px solid rgba(255,255,255,0.22);
-        }
-
-        .dashboard-chip-soft {
-            background: rgba(255,255,255,0.14);
-        }
-
         .highlight-pending-card {
             border: 2px solid #ff9f43 !important;
             background-color: #fffaf0 !important;
@@ -96,6 +47,40 @@
         }
 
         [data-bs-theme="dark"] .highlight-pending-card .font-extrabold {
+            color: #ffffff !important;
+        }
+
+        .highlight-danger-card {
+            border: 2px solid #dc3545 !important;
+            background-color: #fff5f5 !important;
+            position: relative;
+        }
+
+        .highlight-danger-card::after {
+            content: "Terlambat";
+            position: absolute;
+            top: -10px;
+            right: 12px;
+            background-color: #dc3545;
+            color: #ffffff;
+            font-size: 0.6rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 12px;
+            box-shadow: 0 2px 5px rgba(220, 53, 69, 0.35);
+            text-transform: uppercase;
+        }
+
+        [data-bs-theme="dark"] .highlight-danger-card {
+            background-color: #2c1015 !important;
+            border-color: #ea868f !important;
+        }
+
+        [data-bs-theme="dark"] .highlight-danger-card .text-muted {
+            color: #fecdd3 !important;
+        }
+
+        [data-bs-theme="dark"] .highlight-danger-card .font-extrabold {
             color: #ffffff !important;
         }
 
@@ -205,12 +190,92 @@
         .icon-bg-gray   { background-color: #f1f3f5; color: #6c757d; }
         .icon-bg-indigo { background-color: #eef2ff; color: #4f46e5; }
 
+        .today-widget-item {
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 0.85rem 1rem;
+            background-color: #f8fafc;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .today-widget-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+        }
+
+        .today-time-pill {
+            color: var(--bs-primary, #435ebe);
+            font-weight: 700;
+            font-size: 0.82rem;
+        }
+
+        .today-room-pill {
+            background-color: rgba(var(--bs-primary-rgb), 0.12);
+            color: var(--bs-primary, #435ebe);
+            border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
+            font-weight: 600;
+            font-size: 0.74rem;
+        }
+
+        .today-meta-chip {
+            background-color: #eef2ff;
+            color: #3730a3;
+            border: 1px solid #c7d2fe;
+            font-size: 0.72rem;
+        }
+
+        .today-subtext {
+            color: #475569;
+        }
+
+        .today-empty-box {
+            border: 1px dashed #cbd5e1;
+            border-radius: 14px;
+            background-color: #f8fafc;
+        }
+
+        .today-day-badge {
+            width: auto !important;
+            display: inline-flex;
+            align-items: center;
+        }
+
         /* Dark Mode Fine-Tuning */
         [data-bs-theme="dark"] .quick-action-card,
         [data-bs-theme="dark"] .dashboard-section-card,
         [data-bs-theme="dark"] .dashboard-stat-card {
             background-color: #1e1e2d;
             border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        [data-bs-theme="dark"] .today-widget-item {
+            background-color: #232336;
+            border-color: rgba(255, 255, 255, 0.09);
+        }
+
+        [data-bs-theme="dark"] .today-time-pill {
+            color: #93c5fd !important;
+        }
+
+        [data-bs-theme="dark"] .today-room-pill {
+            background-color: rgba(99, 102, 241, 0.22);
+            color: #bfdbfe !important;
+            border-color: rgba(147, 197, 253, 0.34);
+        }
+
+        [data-bs-theme="dark"] .today-meta-chip {
+            background-color: rgba(129, 140, 248, 0.18);
+            color: #e0e7ff;
+            border-color: rgba(129, 140, 248, 0.34);
+        }
+
+        [data-bs-theme="dark"] .today-subtext {
+            color: #94a3b8;
+        }
+
+        [data-bs-theme="dark"] .today-empty-box {
+            background-color: #181826;
+            border-color: rgba(255, 255, 255, 0.14);
         }
 
         [data-bs-theme="dark"] thead.table-light,
@@ -253,25 +318,77 @@
 @endsection
 
 @section('content')
+    @php
+        $nowHero = \Carbon\Carbon::now('Asia/Jakarta')->locale('id');
+    @endphp
+
     {{-- ===== HEADER SELAMAT DATANG ===== --}}
-    <div class="card border-0 shadow-sm dashboard-hero mb-4">
-        <div class="card-body p-4 p-md-5 position-relative">
-            <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
-                <div>
-                    <span class="dashboard-chip mb-3">
-                        <i class="bi bi-shield-check me-2"></i>Area Persetujuan & Operasional PLP
-                    </span>
-                    <h3 class="fw-bold mb-2">Halo, {{ $user->full_name }} 👋</h3>
-                    <p class="mb-0 text-white-50">Kelola persetujuan ruang laboratorium, verifikasi peminjaman & pengembalian alat, dan pantau presensi secara terpadu.</p>
+    <div class="hero-banner mb-4">
+        <div class="hero-banner-inner">
+            <div class="hero-identity">
+                <div class="hero-date-tile" aria-hidden="true">
+                    <span id="hero-date-month" class="hero-date-month">{{ strtoupper($nowHero->translatedFormat('M')) }}</span>
+                    <span id="hero-date-day" class="hero-date-day">{{ $nowHero->format('d') }}</span>
                 </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <span id="dashboard-date" class="dashboard-chip dashboard-chip-soft">
-                        <i class="bi bi-calendar3 me-2"></i>{{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}
-                    </span>
-                    <span id="dashboard-time" class="dashboard-chip dashboard-chip-soft">
-                        <i class="bi bi-clock-history me-2"></i>{{ \Carbon\Carbon::now()->translatedFormat('H:i') }} WIB
-                    </span>
+                <div class="hero-header-stack">
+                    <div class="hero-meta-row">
+                        <span id="dashboard-day-time" class="hero-meta-time">
+                            {{ $nowHero->translatedFormat('l') }} &middot; {{ $nowHero->format('H.i') }} WIB
+                        </span>
+                        <span class="hero-role-badge">PLP Laboratorium</span>
+                    </div>
+                    <h4 class="hero-greeting">
+                        Halo, {{ $user->nama_asli ?? $user->full_name }}
+                    </h4>
                 </div>
+                <p class="hero-subtitle">
+                    Kelola persetujuan ruang &amp; alat, logbook praktikum, serta inventaris lab Anda.
+                </p>
+            </div>
+
+            <div class="dropdown hero-cta-wrap">
+                <button class="btn btn-primary hero-cta-btn dropdown-toggle"
+                    type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-lightning-charge-fill"></i>
+                    <span>Kelola Operasional</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">
+                    <li>
+                        <a class="dropdown-item py-2 px-3 rounded-3 d-flex align-items-center justify-content-between gap-3" href="{{ route('approval.index') }}">
+                            <span class="d-flex align-items-center gap-2">
+                                <span class="icon-box-shape icon-bg-amber" style="width: 34px; height: 34px; font-size: 1rem;">
+                                    <i class="bi bi-door-open-fill"></i>
+                                </span>
+                                <span class="fw-semibold">Approval Ruang Lab</span>
+                            </span>
+                            @if ($pending_plp > 0)
+                                <span class="badge bg-warning text-dark rounded-pill">{{ $pending_plp }}</span>
+                            @endif
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-2 px-3 rounded-3 d-flex align-items-center justify-content-between gap-3" href="{{ route('peminjaman-alat.approval') }}">
+                            <span class="d-flex align-items-center gap-2">
+                                <span class="icon-box-shape icon-bg-purple" style="width: 34px; height: 34px; font-size: 1rem;">
+                                    <i class="bi bi-tools"></i>
+                                </span>
+                                <span class="fw-semibold">Approval Alat Lab</span>
+                            </span>
+                            @if ($pending_alat_plp > 0)
+                                <span class="badge bg-danger rounded-pill">{{ $pending_alat_plp }}</span>
+                            @endif
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider my-1"></li>
+                    <li>
+                        <a class="dropdown-item py-2 px-3 rounded-3 d-flex align-items-center gap-2" href="{{ route('logbook.index') }}">
+                            <span class="icon-box-shape icon-bg-blue" style="width: 34px; height: 34px; font-size: 1rem;">
+                                <i class="bi bi-journal-text"></i>
+                            </span>
+                            <span class="fw-semibold">Logbook Praktikum</span>
+                        </a>
+                    </li>
+                </ul>
             </div>
         </div>
     </div>
@@ -339,7 +456,60 @@
                             </a>
                         </div>
 
-                        {{-- 3. Monitoring Presensi --}}
+                        {{-- 3. Logbook Praktikum --}}
+                        <div class="col">
+                            <a href="{{ route('logbook.index') }}" class="btn btn-outline-info w-100 text-start py-2.5 px-2 px-sm-3 d-flex align-items-center quick-action-card h-100">
+                                <div class="icon-box-shape icon-bg-blue me-2 me-sm-3">
+                                    <i class="bi bi-journal-text"></i>
+                                </div>
+                                <div class="text-truncate">
+                                    <h6 class="mb-0 fw-bold text-truncate">Logbook Praktikum</h6>
+                                    <small class="text-muted text-truncate d-block">{{ $logbook_total_plp }} Buku Logbook</small>
+                                </div>
+                            </a>
+                        </div>
+
+                        {{-- 4. Jadwal Lab --}}
+                        <div class="col">
+                            <a href="{{ route('jadwal-lab.index') }}" class="btn btn-outline-success w-100 text-start py-2.5 px-2 px-sm-3 d-flex align-items-center quick-action-card h-100">
+                                <div class="icon-box-shape icon-bg-teal me-2 me-sm-3">
+                                    <i class="bi bi-calendar-week"></i>
+                                </div>
+                                <div class="text-truncate">
+                                    <h6 class="mb-0 fw-bold text-truncate">Jadwal Lab</h6>
+                                    <small class="text-muted text-truncate d-block">Kelola Jadwal Ruang</small>
+                                </div>
+                            </a>
+                        </div>
+
+                        {{-- 5. Daftar Inventaris (DIR) --}}
+                        <div class="col">
+                            <a href="{{ route('inventaris-ruangan.index') }}" class="btn btn-outline-primary w-100 text-start py-2.5 px-2 px-sm-3 d-flex align-items-center quick-action-card h-100">
+                                <div class="icon-box-shape icon-bg-indigo me-2 me-sm-3">
+                                    <i class="bi bi-box-seam-fill"></i>
+                                </div>
+                                <div class="text-truncate">
+                                    <h6 class="mb-0 fw-bold text-truncate">Daftar Inventaris</h6>
+                                    <small class="text-muted text-truncate d-none d-sm-block">DIR Ruang Lab</small>
+                                    <small class="text-muted text-truncate d-sm-none d-block">DIR Ruangan</small>
+                                </div>
+                            </a>
+                        </div>
+
+                        {{-- 6. Master Inventaris --}}
+                        <div class="col">
+                            <a href="{{ route('inventaris.index') }}" class="btn btn-outline-secondary w-100 text-start py-2.5 px-2 px-sm-3 d-flex align-items-center quick-action-card h-100">
+                                <div class="icon-box-shape icon-bg-purple me-2 me-sm-3">
+                                    <i class="bi bi-boxes"></i>
+                                </div>
+                                <div class="text-truncate">
+                                    <h6 class="mb-0 fw-bold text-truncate">Master Inventaris</h6>
+                                    <small class="text-muted text-truncate d-block">Master Aset Barang</small>
+                                </div>
+                            </a>
+                        </div>
+
+                        {{-- 7. Monitoring Presensi --}}
                         <div class="col">
                             <a href="{{ route('presensi.monitoring') }}" class="btn btn-outline-success w-100 text-start py-2.5 px-2 px-sm-3 d-flex align-items-center quick-action-card h-100">
                                 <div class="icon-box-shape icon-bg-green me-2 me-sm-3">
@@ -352,10 +522,10 @@
                             </a>
                         </div>
 
-                        {{-- 4. Profil & TTD Digital --}}
+                        {{-- 8. Profil & TTD Digital --}}
                         <div class="col">
                             <a href="{{ route('profile.index') }}" class="btn btn-outline-secondary w-100 text-start py-2.5 px-2 px-sm-3 d-flex align-items-center quick-action-card h-100">
-                                <div class="icon-box-shape icon-bg-indigo me-2 me-sm-3">
+                                <div class="icon-box-shape icon-bg-amber me-2 me-sm-3">
                                     <i class="bi bi-pen-fill"></i>
                                 </div>
                                 <div class="text-truncate">
@@ -370,23 +540,129 @@
         </div>
     </section>
 
-    {{-- ===== KARTU STATISTIK SISTEM ===== --}}
-    <h6 class="mb-3 text-muted fw-bold d-flex align-items-center">
-        <i class="bi bi-speedometer2 me-2 text-primary"></i>Ringkasan Statistik Laboratorium & Peralatan
-    </h6>
+    {{-- ===== PRAKTIKUM HARI INI (LOGBOOK PLP) ===== --}}
+    <section class="row mb-4">
+        <div class="col-12">
+            <div class="card dashboard-section-card mb-0">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 pb-2 px-3 px-sm-4">
+                    <div>
+                        <h5 class="card-title fs-6 fs-sm-5 mb-0 fw-bold d-flex align-items-center flex-wrap gap-2">
+                            <span><i class="bi bi-journal-bookmark-fill text-primary me-2"></i>Praktikum Hari Ini</span>
+                            <span class="badge today-day-badge {{ $today_hari_name ? 'bg-primary' : 'bg-secondary' }}">
+                                {{ $today_hari_name ?? 'Akhir Pekan' }}
+                            </span>
+                        </h5>
+                        <small class="text-muted">Daftar buku logbook praktikum terjadwal hari ini pada laboratorium kelolaan Anda</small>
+                    </div>
+                    <a href="{{ route('logbook.index') }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                        <i class="bi bi-journal-text me-1"></i>Kelola Logbook
+                    </a>
+                </div>
+                <div class="card-body pt-2">
+                    @if ($praktikum_hari_ini_plp->isNotEmpty())
+                        <div class="row g-2 g-sm-3">
+                            @foreach ($praktikum_hari_ini_plp as $book)
+                                @php
+                                    $entry = $book->today_entry;
+                                    $statusBadgeClass = 'bg-secondary';
+                                    $statusLabel = 'Belum Diisi (Minggu ke-' . $book->next_minggu_ke . ')';
+                                    if ($entry) {
+                                        [$statusBadgeClass, $statusLabel] = match ($entry->status) {
+                                            \App\Models\LogbookPertemuan::STATUS_APPROVED => ['bg-success', 'Disetujui (Minggu ke-' . $entry->minggu_ke . ')'],
+                                            \App\Models\LogbookPertemuan::STATUS_PENDING_DOSEN => ['bg-info text-dark', 'Menunggu TTD Dosen'],
+                                            \App\Models\LogbookPertemuan::STATUS_REJECTED => ['bg-danger', 'Perlu Revisi'],
+                                            default => ['bg-warning text-dark', 'Draft (Minggu ke-' . $entry->minggu_ke . ')'],
+                                        };
+                                    }
+                                @endphp
+                                <div class="col-12 col-md-6 col-xl-4">
+                                    <div class="today-widget-item h-100 d-flex flex-column justify-content-between gap-2">
+                                        <div>
+                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                                                <span class="today-time-pill text-nowrap">
+                                                    <i class="bi bi-clock me-1"></i>{{ $book->jam_default ?: 'Sesuai Jadwal' }}
+                                                </span>
+                                                <span class="badge today-room-pill">
+                                                    {{ $book->lab->kode_lab ?? $book->lab->nama_lab ?? '-' }}
+                                                </span>
+                                            </div>
+                                            <h6 class="fw-bold mb-1">{{ $book->nama_mk }}</h6>
+                                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                                @if ($book->kelas)
+                                                    <span class="badge today-meta-chip">{{ $book->kelas }}</span>
+                                                @endif
+                                                <span class="badge {{ $statusBadgeClass }}" style="font-size: 0.72rem;">{{ $statusLabel }}</span>
+                                            </div>
+                                            <div class="small today-subtext">
+                                                <i class="bi bi-person-workspace me-1"></i>{{ $book->display_dosen_name }}
+                                            </div>
+                                        </div>
+                                        <div class="pt-2 border-top">
+                                            <a href="{{ route('logbook.show', $book->id) }}" class="btn btn-sm {{ $entry ? 'btn-outline-primary' : 'btn-primary' }} w-100">
+                                                <i class="bi {{ $entry ? 'bi-eye' : 'bi-plus-circle' }} me-1"></i>
+                                                {{ $entry ? 'Buka Pertemuan' : 'Isi Logbook Hari Ini' }}
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <div class="today-empty-box text-center py-4 px-3">
+                            <i class="bi bi-journal-check fs-3 text-muted d-block mb-1"></i>
+                            <div class="fw-semibold">
+                                @if (!$today_hari_name)
+                                    Tidak ada jadwal praktikum di hari libur.
+                                @else
+                                    Tidak ada buku logbook praktikum terjadwal pada hari {{ $today_hari_name }}.
+                                @endif
+                            </div>
+                            <small class="today-subtext">Gunakan halaman Logbook Praktikum untuk menyinkronkan jadwal aktif atau membuat buku baru.</small>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </section>
 
-    {{-- BARIS 1: OVERVIEW KAMPUS & TOTAL PENGAJUAN --}}
-    <section class="row mb-1">
+    {{-- ===== RINGKASAN LOGBOOK PRAKTIKUM PLP ===== --}}
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h6 class="mb-0 text-muted fw-bold d-flex align-items-center">
+            <i class="bi bi-journal-text me-2 text-primary"></i>Ringkasan Logbook Praktikum Anda
+        </h6>
+        <a href="{{ route('logbook.index') }}" class="small fw-semibold text-decoration-none">
+            Buka Logbook <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+    </div>
+
+    <section class="row mb-3">
         <div class="col-6 col-lg-3 col-md-6 mb-3">
             <div class="card mb-0 h-100 dashboard-stat-card">
                 <div class="card-body">
                     <div class="d-flex align-items-center gap-3">
-                        <div class="dashboard-stat-icon icon-bg-teal">
-                            <i class="bi bi-building-gear"></i>
+                        <div class="dashboard-stat-icon icon-bg-gray">
+                            <i class="bi bi-file-earmark-text"></i>
                         </div>
                         <div>
-                            <h6 class="text-muted font-semibold stat-title mb-1">Total Lab</h6>
-                            <h4 class="font-extrabold stat-val mb-0 dashboard-stat-number">{{ $labs->count() }}</h4>
+                            <h6 class="text-muted font-semibold stat-title mb-1">Draft Logbook</h6>
+                            <h4 class="font-extrabold stat-val mb-0 dashboard-stat-number">{{ $logbook_draft_plp }}</h4>
+                            <small class="text-muted" style="font-size: 0.7rem;">Belum diajukan</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3 col-md-6 mb-3">
+            <div class="card mb-0 h-100 dashboard-stat-card {{ $logbook_rejected_plp > 0 ? 'highlight-pending-card' : '' }}">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="dashboard-stat-icon icon-bg-red">
+                            <i class="bi bi-exclamation-triangle-fill"></i>
+                        </div>
+                        <div>
+                            <h6 class="text-muted font-semibold stat-title mb-1">Perlu Revisi</h6>
+                            <h4 class="font-extrabold stat-val mb-0 dashboard-stat-number">{{ $logbook_rejected_plp }}</h4>
+                            <small class="text-muted" style="font-size: 0.7rem;">Ditolak dosen</small>
                         </div>
                     </div>
                 </div>
@@ -396,12 +672,70 @@
             <div class="card mb-0 h-100 dashboard-stat-card">
                 <div class="card-body">
                     <div class="d-flex align-items-center gap-3">
-                        <div class="dashboard-stat-icon icon-bg-purple">
-                            <i class="bi bi-mortarboard-fill"></i>
+                        <div class="dashboard-stat-icon icon-bg-amber">
+                            <i class="bi bi-hourglass-split"></i>
                         </div>
                         <div>
-                            <h6 class="text-muted font-semibold stat-title mb-1">Mahasiswa</h6>
-                            <h4 class="font-extrabold stat-val mb-0 dashboard-stat-number">{{ $jml_mahasiswa }}</h4>
+                            <h6 class="text-muted font-semibold stat-title mb-1">Menunggu TTD</h6>
+                            <h4 class="font-extrabold stat-val mb-0 dashboard-stat-number">{{ $logbook_pending_plp }}</h4>
+                            <small class="text-muted" style="font-size: 0.7rem;">Diajukan ke dosen</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3 col-md-6 mb-3">
+            <div class="card mb-0 h-100 dashboard-stat-card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="dashboard-stat-icon icon-bg-green">
+                            <i class="bi bi-check-circle-fill"></i>
+                        </div>
+                        <div>
+                            <h6 class="text-muted font-semibold stat-title mb-1">Disetujui Dosen</h6>
+                            <h4 class="font-extrabold stat-val mb-0 dashboard-stat-number">{{ $logbook_approved_plp }}</h4>
+                            <small class="text-muted" style="font-size: 0.7rem;">Pertemuan sah</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- ===== KARTU STATISTIK SISTEM ===== --}}
+    <h6 class="mb-3 text-muted fw-bold d-flex align-items-center">
+        <i class="bi bi-speedometer2 me-2 text-primary"></i>Ringkasan Statistik Laboratorium & Peralatan
+    </h6>
+
+    {{-- BARIS 1: LAB KELOLAAN, ALAT TERLAMBAT & TOTAL PENGAJUAN --}}
+    <section class="row mb-1">
+        <div class="col-6 col-lg-3 col-md-6 mb-3">
+            <div class="card mb-0 h-100 dashboard-stat-card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="dashboard-stat-icon icon-bg-teal">
+                            <i class="bi bi-building-gear"></i>
+                        </div>
+                        <div>
+                            <h6 class="text-muted font-semibold stat-title mb-1">Lab Kelolaan Saya</h6>
+                            <h4 class="font-extrabold stat-val mb-0 dashboard-stat-number">{{ $total_lab_plp }}</h4>
+                            <small class="text-muted" style="font-size: 0.7rem;">Tanggung Jawab Anda</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3 col-md-6 mb-3">
+            <div class="card mb-0 h-100 dashboard-stat-card {{ $alat_terlambat_plp > 0 ? 'highlight-danger-card' : '' }}">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="dashboard-stat-icon icon-bg-red">
+                            <i class="bi bi-alarm-fill"></i>
+                        </div>
+                        <div>
+                            <h6 class="text-muted font-semibold stat-title mb-1">Alat Terlambat</h6>
+                            <h4 class="font-extrabold stat-val mb-0 dashboard-stat-number">{{ $alat_terlambat_plp }}</h4>
+                            <small class="text-muted" style="font-size: 0.7rem;">Lewat Rencana Kembali</small>
                         </div>
                     </div>
                 </div>
@@ -515,6 +849,64 @@
             </div>
         </div>
     </section>
+
+    @if ($alat_terlambat_plp > 0)
+        {{-- ===== DAFTAR ALAT TERLAMBAT DIKEMBALIKAN ===== --}}
+        <section class="row mb-4">
+            <div class="col-12">
+                <div class="card mb-0 dashboard-section-card border border-danger">
+                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 pb-2">
+                        <div>
+                            <h5 class="card-title fs-6 fs-sm-5 mb-0 fw-bold text-danger d-flex align-items-center flex-wrap gap-2">
+                                <span><i class="bi bi-alarm-fill me-2"></i>Alat Terlambat Dikembalikan</span>
+                                <span class="badge bg-danger today-day-badge">{{ $alat_terlambat_plp }} Peminjaman</span>
+                            </h5>
+                            <small class="text-muted">Peminjaman berstatus sedang dipinjam yang melewati batas rencana pengembalian</small>
+                        </div>
+                        <a href="{{ route('peminjaman-alat.approval') }}" class="btn btn-sm btn-danger rounded-pill px-3">
+                            <i class="bi bi-arrow-right me-1"></i>Tindak Lanjut
+                        </a>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0" style="font-size: 0.9rem;">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Kode</th>
+                                        <th>Mahasiswa</th>
+                                        <th>Laboratorium</th>
+                                        <th>Jumlah Item</th>
+                                        <th>Batas Rencana Kembali</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($alat_terlambat_list_plp as $lateLoan)
+                                        <tr>
+                                            <td class="fw-bold font-monospace">{{ $lateLoan->kode_peminjaman }}</td>
+                                            <td>
+                                                <div class="fw-semibold">{{ $lateLoan->mahasiswa->nama_asli ?? '-' }}</div>
+                                                <small class="text-muted">{{ $lateLoan->mahasiswa->nrp ?? '-' }}</small>
+                                            </td>
+                                            <td>{{ $lateLoan->lab->nama_lab ?? '-' }}</td>
+                                            <td>{{ $lateLoan->details->count() }} item</td>
+                                            <td>
+                                                <div class="fw-semibold text-danger">
+                                                    {{ $lateLoan->rencana_kembali?->format('d/m/Y H:i') ?? '-' }} WIB
+                                                </div>
+                                                <small class="text-muted">
+                                                    {{ $lateLoan->rencana_kembali?->locale('id')->diffForHumans() }}
+                                                </small>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    @endif
 
     {{-- ===== BARIS GRAFIK ===== --}}
     <section class="row mb-3">
@@ -724,34 +1116,8 @@
 @endsection
 
 @section('scripts')
+    @include('pages.dashboards.partials.compact-hero-clock-script')
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const dateEl = document.getElementById('dashboard-date');
-            const timeEl = document.getElementById('dashboard-time');
-
-            if (dateEl && timeEl) {
-                const dateFormatter = new Intl.DateTimeFormat('id-ID', {
-                    day: '2-digit',
-                    month: 'long',
-                    year: 'numeric'
-                });
-                const timeFormatter = new Intl.DateTimeFormat('id-ID', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false
-                });
-
-                const updateClock = () => {
-                    const now = new Date();
-                    dateEl.innerHTML = '<i class="bi bi-calendar3 me-2"></i>' + dateFormatter.format(now);
-                    timeEl.innerHTML = '<i class="bi bi-clock-history me-2"></i>' + timeFormatter.format(now) + ' WIB';
-                };
-
-                updateClock();
-                setInterval(updateClock, 1000);
-            }
-        });
-
         // Grafik Bar: Jumlah Peminjaman per Laboratorium
         const labNames = @json($peminjaman_per_lab->pluck('nama_lab'));
         const labCounts = @json($peminjaman_per_lab->pluck('peminjaman_labs_count'));

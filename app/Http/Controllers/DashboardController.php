@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\DosenLogbookAutoApprove;
+use App\Models\JadwalLab;
 use App\Models\Lab;
 use App\Models\LabManager;
 use App\Models\LogbookPertemuan;
 use App\Models\LogbookPraktikum;
 use App\Models\PeminjamanAlat;
 use App\Models\PeminjamanLab;
+use App\Models\PeriodeJadwal;
 use App\Models\PresensiLab;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -311,6 +313,30 @@ class DashboardController extends Controller
 
         // title dinamis berdasarkan role
         $is_kalab_dosen = $user->isKalab();
+        $nowWib = now('Asia/Jakarta');
+        $todayDateWib = $nowWib->toDateString();
+        $isoDayMap = [
+            1 => 'Senin',
+            2 => 'Selasa',
+            3 => 'Rabu',
+            4 => 'Kamis',
+            5 => "Jum'at",
+        ];
+        $today_hari_name = $isoDayMap[(int) $nowWib->dayOfWeekIso] ?? null;
+
+        $active_periode_jadwal = null;
+        $jadwal_hari_ini_dosen = collect();
+        $has_dosen_logbook_section = false;
+        $praktikum_hari_ini_plp = collect();
+        $logbook_total_plp = 0;
+        $total_lab_plp = 0;
+        $alat_terlambat_plp = 0;
+        $alat_terlambat_list_plp = collect();
+        $logbook_draft_plp = 0;
+        $logbook_rejected_plp = 0;
+        $logbook_pending_plp = 0;
+        $logbook_approved_plp = 0;
+
         $logbook_pending_dosen = 0;
         $logbook_approved_dosen = 0;
         $logbook_books_dosen = 0;
@@ -325,13 +351,12 @@ class DashboardController extends Controller
             $logbook_approved_dosen = LogbookPertemuan::whereHas('logbook', fn ($q) => $q->where('dosen_id', $user->id))
                 ->where('status', LogbookPertemuan::STATUS_APPROVED)
                 ->count();
-            $todayDosen = now('Asia/Jakarta')->toDateString();
             $logbook_auto_approve_active = DosenLogbookAutoApprove::where('dosen_id', $user->id)
                 ->where('is_enabled', true)
                 ->whereNotNull('consented_at')
-                ->where(function ($q) use ($todayDosen) {
+                ->where(function ($q) use ($todayDateWib) {
                     $q->whereNull('valid_until')
-                        ->orWhereDate('valid_until', '>=', $todayDosen);
+                        ->orWhereDate('valid_until', '>=', $todayDateWib);
                 })
                 ->exists();
             $logbook_pending_list_dosen = LogbookPertemuan::with(['logbook.lab', 'logbook.plp'])
@@ -340,6 +365,78 @@ class DashboardController extends Controller
                 ->orderByDesc('submitted_at')
                 ->take(5)
                 ->get();
+
+            $has_dosen_logbook_section = !$is_kalab_dosen
+                || $logbook_books_dosen > 0
+                || $logbook_pending_dosen > 0
+                || $logbook_approved_dosen > 0;
+
+            $active_periode_jadwal = PeriodeJadwal::active()->first();
+            if ($active_periode_jadwal && $today_hari_name) {
+                $normalizedName = mb_strtolower(trim((string) $user->nama_asli));
+                $jadwal_hari_ini_dosen = JadwalLab::with('lab')
+                    ->where('periode_jadwal_id', $active_periode_jadwal->id)
+                    ->where('hari', $today_hari_name)
+                    ->get()
+                    ->filter(function (JadwalLab $item) use ($user, $normalizedName): bool {
+                        if ($item->dosen_id !== null) {
+                            return (int) $item->dosen_id === (int) $user->id;
+                        }
+
+                        return $normalizedName !== ''
+                            && mb_strtolower(trim((string) $item->nama_dosen)) === $normalizedName;
+                    })
+                    ->sort(function (JadwalLab $a, JadwalLab $b) {
+                        return (($a->jam_ke_mulai ?? 99) <=> ($b->jam_ke_mulai ?? 99))
+                            ?: strcmp($a->waktu_mulai, $b->waktu_mulai)
+                            ?: strcmp($a->nama_ruangan, $b->nama_ruangan);
+                    })
+                    ->values();
+            }
+        }
+
+        if ($roleSlug === 'plp') {
+            $total_lab_plp = count($managedLabIdsPlp);
+            $overdueAlatQueryPlp = (clone $alatQueryPlp)
+                ->where('status', 'sedang_dipinjam')
+                ->whereNotNull('rencana_kembali')
+                ->where('rencana_kembali', '<', $nowWib);
+
+            $alat_terlambat_plp = (clone $overdueAlatQueryPlp)->count();
+            $alat_terlambat_list_plp = (clone $overdueAlatQueryPlp)
+                ->with(['mahasiswa', 'lab', 'details'])
+                ->orderBy('rencana_kembali')
+                ->take(5)
+                ->get();
+
+            $logbook_total_plp = LogbookPraktikum::where('plp_id', $user->id)->count();
+            $logbookStatusCountsPlp = LogbookPertemuan::whereHas('logbook', fn ($q) => $q->where('plp_id', $user->id))
+                ->selectRaw('status, COUNT(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status');
+
+            $logbook_draft_plp = (int) ($logbookStatusCountsPlp[LogbookPertemuan::STATUS_DRAFT] ?? 0);
+            $logbook_rejected_plp = (int) ($logbookStatusCountsPlp[LogbookPertemuan::STATUS_REJECTED] ?? 0);
+            $logbook_pending_plp = (int) ($logbookStatusCountsPlp[LogbookPertemuan::STATUS_PENDING_DOSEN] ?? 0);
+            $logbook_approved_plp = (int) ($logbookStatusCountsPlp[LogbookPertemuan::STATUS_APPROVED] ?? 0);
+
+            if ($today_hari_name) {
+                $praktikum_hari_ini_plp = LogbookPraktikum::with(['lab', 'dosen', 'pertemuans'])
+                    ->where('plp_id', $user->id)
+                    ->where('hari', $today_hari_name)
+                    ->orderBy('jam_default')
+                    ->orderBy('nama_mk')
+                    ->get()
+                    ->map(function (LogbookPraktikum $book) use ($todayDateWib) {
+                        $book->today_entry = $book->pertemuans->first(
+                            fn (LogbookPertemuan $p) => $p->tanggal_pelaksanaan?->toDateString() === $todayDateWib
+                        );
+                        $book->next_minggu_ke = ((int) ($book->pertemuans->max('minggu_ke') ?? 0)) + 1;
+
+                        return $book;
+                    })
+                    ->values();
+            }
         }
 
         $title = match ($roleSlug) {
@@ -437,7 +534,20 @@ class DashboardController extends Controller
             'logbook_approved_dosen',
             'logbook_books_dosen',
             'logbook_auto_approve_active',
-            'logbook_pending_list_dosen'
+            'logbook_pending_list_dosen',
+            'today_hari_name',
+            'active_periode_jadwal',
+            'jadwal_hari_ini_dosen',
+            'has_dosen_logbook_section',
+            'praktikum_hari_ini_plp',
+            'logbook_total_plp',
+            'total_lab_plp',
+            'alat_terlambat_plp',
+            'alat_terlambat_list_plp',
+            'logbook_draft_plp',
+            'logbook_rejected_plp',
+            'logbook_pending_plp',
+            'logbook_approved_plp'
         );
 
         // Cek apakah file view spesifik role ada

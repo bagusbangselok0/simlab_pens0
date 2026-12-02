@@ -1,64 +1,8 @@
 @extends('layouts.app')
 
 @section('styles')
+    @include('pages.dashboards.partials.compact-hero-styles')
     <style>
-        .dashboard-hero {
-            position: relative;
-            overflow: hidden;
-            border: 0;
-            border-radius: 24px;
-            background: linear-gradient(135deg, #0f766e 0%, #2563eb 48%, #7c3aed 100%);
-            color: #ffffff;
-            box-shadow: 0 18px 40px rgba(37, 99, 235, 0.22);
-        }
-
-        .dashboard-hero::before,
-        .dashboard-hero::after {
-            content: '';
-            position: absolute;
-            border-radius: 50%;
-            pointer-events: none;
-            background: radial-gradient(circle, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 70%);
-        }
-
-        .dashboard-hero::before {
-            width: 280px;
-            height: 280px;
-            top: -90px;
-            right: -40px;
-        }
-
-        .dashboard-hero::after {
-            width: 220px;
-            height: 220px;
-            bottom: -80px;
-            left: -30px;
-        }
-
-        .dashboard-chip {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.45rem 0.85rem;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.18);
-            backdrop-filter: blur(8px);
-            color: #ffffff;
-            font-size: 0.82rem;
-            font-weight: 600;
-            border: 1px solid rgba(255, 255, 255, 0.22);
-        }
-
-        .dashboard-chip-soft {
-            background: rgba(255, 255, 255, 0.14);
-        }
-
-        .dashboard-header-meta {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.65rem;
-            justify-content: flex-start;
-        }
-
         .dashboard-section-card .card-header {
             display: flex;
             flex-wrap: wrap;
@@ -235,27 +179,42 @@
 @endsection
 
 @section('content')
+    @php
+        $nowHero = \Carbon\Carbon::now('Asia/Jakarta')->locale('id');
+    @endphp
+
     {{-- ===== HEADER SELAMAT DATANG ===== --}}
-    <div class="card border-0 shadow-sm dashboard-hero mb-4">
-        <div class="card-body p-4 p-md-5 position-relative">
-            <div class="d-flex flex-column flex-lg-row align-items-lg-start justify-content-between gap-3">
-                <div class="flex-grow-1">
-                    <span class="dashboard-chip mb-3">
-                        <i class="bi bi-shield-check me-2"></i>Area Verifikasi Satpam
-                    </span>
-                    <h3 class="fw-bold mb-2">Halo, {{ $user->full_name }} 👋</h3>
-                    <p class="mb-0 text-white-50">Pantau presensi laboratorium, verifikasi aktivitas mahasiswa, dan kelola
-                        status keamanan laboratorium secara real-time.</p>
+    <div class="hero-banner mb-4">
+        <div class="hero-banner-inner">
+            <div class="hero-identity">
+                <div class="hero-date-tile" aria-hidden="true">
+                    <span id="hero-date-month" class="hero-date-month">{{ strtoupper($nowHero->translatedFormat('M')) }}</span>
+                    <span id="hero-date-day" class="hero-date-day">{{ $nowHero->format('d') }}</span>
                 </div>
-                <div class="dashboard-header-meta w-100 w-lg-auto">
-                    <span id="dashboard-date" class="dashboard-chip dashboard-chip-soft">
-                        <i
-                            class="bi bi-calendar3 me-2"></i>{{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}
-                    </span>
-                    <span id="dashboard-time" class="dashboard-chip dashboard-chip-soft">
-                        <i class="bi bi-clock-history me-2"></i>{{ \Carbon\Carbon::now()->translatedFormat('H:i') }} WIB
-                    </span>
+                <div class="hero-header-stack">
+                    <div class="hero-meta-row">
+                        <span id="dashboard-day-time" class="hero-meta-time">
+                            {{ $nowHero->translatedFormat('l') }} &middot; {{ $nowHero->format('H.i') }} WIB
+                        </span>
+                        <span class="hero-role-badge">Petugas Keamanan</span>
+                    </div>
+                    <h4 class="hero-greeting">
+                        Halo, {{ $user->nama_asli ?? $user->full_name }}
+                    </h4>
                 </div>
+                <p class="hero-subtitle">
+                    Pantau kehadiran lab dan konfirmasi presensi masuk/keluar mahasiswa secara real-time.
+                </p>
+            </div>
+
+            <div class="hero-cta-wrap">
+                <a href="{{ route('satpam.presensi') }}" class="btn btn-primary hero-cta-btn">
+                    <i class="bi bi-person-check-fill"></i>
+                    <span>Konfirmasi Presensi</span>
+                    @if ($presensi_menunggu > 0)
+                        <span class="badge bg-warning text-dark rounded-pill">{{ $presensi_menunggu }}</span>
+                    @endif
+                </a>
             </div>
         </div>
     </div>
@@ -692,35 +651,8 @@
 @endsection
 
 @section('scripts')
+    @include('pages.dashboards.partials.compact-hero-clock-script')
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const dateEl = document.getElementById('dashboard-date');
-            const timeEl = document.getElementById('dashboard-time');
-
-            if (dateEl && timeEl) {
-                const dateFormatter = new Intl.DateTimeFormat('id-ID', {
-                    day: '2-digit',
-                    month: 'long',
-                    year: 'numeric'
-                });
-                const timeFormatter = new Intl.DateTimeFormat('id-ID', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false
-                });
-
-                const updateClock = () => {
-                    const now = new Date();
-                    dateEl.innerHTML = '<i class="bi bi-calendar3 me-2"></i>' + dateFormatter.format(now);
-                    timeEl.innerHTML = '<i class="bi bi-clock-history me-2"></i>' + timeFormatter.format(now) +
-                        ' WIB';
-                };
-
-                updateClock();
-                setInterval(updateClock, 1000);
-            }
-        });
-
         // ====================================================
         // 1. GRAFIK TREN LALU LINTAS PRESENSI (7 HARI TERAKHIR)
         // ====================================================
