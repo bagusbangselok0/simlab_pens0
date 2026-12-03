@@ -60,8 +60,10 @@ class NotificationController extends Controller
         $notification = Auth::user()->notifications()->findOrFail($id);
         $notification->markAsRead();
 
-        // Target URL to redirect
-        $url = isset($notification->data['url']) ? $notification->data['url'] : route('dashboard');
+        $url = trim((string) ($notification->data['url'] ?? ''));
+        if ($url === '' || $url === '#') {
+            return redirect()->route('notifications.index');
+        }
 
         return redirect($url);
     }
@@ -69,14 +71,19 @@ class NotificationController extends Controller
     /**
      * Mark all notifications as read.
      */
-    public function markAllAsRead()
+    public function markAllAsRead(Request $request)
     {
         Auth::user()->unreadNotifications->markAsRead();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Semua notifikasi ditandai sebagai dibaca.'
-        ]);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Semua notifikasi ditandai sebagai dibaca.',
+            ]);
+        }
+
+        return redirect()->route('notifications.index')
+            ->with('success', 'Semua notifikasi ditandai sebagai dibaca.');
     }
 
     /**

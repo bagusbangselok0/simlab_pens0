@@ -14,8 +14,8 @@
     }
 
     .notification-card.unread {
-        background: linear-gradient(135deg, rgba(67, 94, 190, 0.05), rgba(67, 94, 190, 0.02));
-        border-left: 4px solid #435ebe !important;
+        background: linear-gradient(135deg, rgba(var(--bs-primary-rgb, 67, 94, 190), 0.06), rgba(var(--bs-primary-rgb, 67, 94, 190), 0.02));
+        border-left: 4px solid var(--bs-primary, #435ebe) !important;
     }
 
     .notification-card.read {
@@ -51,9 +51,9 @@
     }
 
     .filter-tabs .btn.active {
-        background-color: #435ebe;
+        background-color: var(--bs-primary, #435ebe);
         color: white;
-        border-color: #435ebe;
+        border-color: var(--bs-primary, #435ebe);
     }
 
     .empty-state {
@@ -72,6 +72,14 @@
 <section class="section">
     <div class="card shadow-sm" style="border-radius: 16px;">
         <div class="card-body">
+            @if (session('success'))
+                <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 mb-3 rounded-3" role="alert">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <div>{{ session('success') }}</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                </div>
+            @endif
+
             {{-- Header & Filter --}}
             <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
                 <div class="filter-tabs d-flex gap-2">
