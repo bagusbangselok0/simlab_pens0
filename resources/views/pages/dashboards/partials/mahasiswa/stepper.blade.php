@@ -44,13 +44,25 @@
                                 <div class="step-circle">
                                     @if ($step1_status == 'completed')
                                         <i class="bi bi-check-lg"></i>
+                                    @elseif ($step1_status == 'rejected')
+                                        <i class="bi bi-x-lg"></i>
+                                    @elseif ($isSignaturePending)
+                                        <i class="bi bi-hourglass-split"></i>
                                     @else
                                         <i class="bi bi-pen-fill"></i>
                                     @endif
                                 </div>
                                 <div class="step-label">Upload TTD</div>
                                 <div class="step-desc">
-                                    {{ $hasSignature ? 'Selesai' : 'Belum Diunggah' }}
+                                    @if ($hasSignature)
+                                        Selesai
+                                    @elseif ($isSignaturePending)
+                                        Menunggu Admin
+                                    @elseif ($isSignatureRejected)
+                                        Ditolak Admin
+                                    @else
+                                        Belum Diunggah
+                                    @endif
                                 </div>
                             </div>
 
@@ -172,16 +184,40 @@
                     <!-- Contextual Action Box untuk Ruang Lab -->
                     <div class="mt-4 p-3 rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-3 action-box">
                         @if (!$hasSignature)
-                            <div class="d-flex align-items-center text-warning">
-                                <i class="bi bi-exclamation-triangle-fill fs-4 me-2"></i>
-                                <div>
-                                    <div class="fw-bold action-title">Langkah 1: Unggah Tanda Tangan Digital</div>
-                                    <small class="action-desc">Anda wajib mengunggah TTD digital pada profil sebelum dapat membuat pengajuan peminjaman lab.</small>
+                            @if ($isSignaturePending)
+                                <div class="d-flex align-items-center text-warning">
+                                    <i class="bi bi-hourglass-split fs-4 me-2"></i>
+                                    <div>
+                                        <div class="fw-bold action-title">Langkah 1: Menunggu Persetujuan TTD Admin</div>
+                                        <small class="action-desc">TTD digital Anda sudah diunggah dan sedang diverifikasi oleh Admin sebelum pengajuan peminjaman lab dapat dilakukan.</small>
+                                    </div>
                                 </div>
-                            </div>
-                            <a href="{{ route('profile.index') }}" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold">
-                                <i class="bi bi-upload me-1"></i> Upload TTD Sekarang
-                            </a>
+                                <a href="{{ route('profile.index') }}" class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-eye me-1"></i> Cek Status TTD
+                                </a>
+                            @elseif ($isSignatureRejected)
+                                <div class="d-flex align-items-center text-danger">
+                                    <i class="bi bi-x-circle-fill fs-4 me-2"></i>
+                                    <div>
+                                        <div class="fw-bold action-title">Langkah 1: Tanda Tangan Digital Ditolak Admin</div>
+                                        <small class="action-desc">Catatan: {{ Auth::user()->signature_rejection_note ?? 'Silakan unggah ulang tanda tangan sesuai ketentuan.' }}</small>
+                                    </div>
+                                </div>
+                                <a href="{{ route('profile.index') }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-upload me-1"></i> Unggah Ulang TTD
+                                </a>
+                            @else
+                                <div class="d-flex align-items-center text-warning">
+                                    <i class="bi bi-exclamation-triangle-fill fs-4 me-2"></i>
+                                    <div>
+                                        <div class="fw-bold action-title">Langkah 1: Unggah Tanda Tangan Digital</div>
+                                        <small class="action-desc">Anda wajib mengunggah TTD digital pada profil dan menunggu verifikasi Admin sebelum membuat pengajuan peminjaman lab.</small>
+                                    </div>
+                                </div>
+                                <a href="{{ route('profile.index') }}" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-upload me-1"></i> Upload TTD Sekarang
+                                </a>
+                            @endif
                         @elseif (!$hasLoan)
                             <div class="d-flex align-items-center text-info">
                                 <i class="bi bi-info-circle-fill fs-4 me-2 text-primary"></i>
@@ -286,13 +322,25 @@
                                 <div class="step-circle">
                                     @if ($tool_step1_status == 'completed')
                                         <i class="bi bi-check-lg"></i>
+                                    @elseif ($tool_step1_status == 'rejected')
+                                        <i class="bi bi-x-lg"></i>
+                                    @elseif ($isSignaturePending)
+                                        <i class="bi bi-hourglass-split"></i>
                                     @else
                                         <i class="bi bi-pen-fill"></i>
                                     @endif
                                 </div>
                                 <div class="step-label">Upload TTD</div>
                                 <div class="step-desc">
-                                    {{ $hasSignature ? 'Selesai' : 'Belum Diunggah' }}
+                                    @if ($hasSignature)
+                                        Selesai
+                                    @elseif ($isSignaturePending)
+                                        Menunggu Admin
+                                    @elseif ($isSignatureRejected)
+                                        Ditolak Admin
+                                    @else
+                                        Belum Diunggah
+                                    @endif
                                 </div>
                             </div>
 
@@ -391,16 +439,40 @@
                     <!-- Contextual Action Box untuk Alat Lab -->
                     <div class="mt-4 p-3 rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-3 action-box">
                         @if (!$hasSignature)
-                            <div class="d-flex align-items-center text-warning">
-                                <i class="bi bi-exclamation-triangle-fill fs-4 me-2"></i>
-                                <div>
-                                    <div class="fw-bold action-title">Langkah 1: Unggah Tanda Tangan Digital</div>
-                                    <small class="action-desc">Anda wajib mengunggah TTD digital pada profil sebelum dapat meminjam alat laboratorium.</small>
+                            @if ($isSignaturePending)
+                                <div class="d-flex align-items-center text-warning">
+                                    <i class="bi bi-hourglass-split fs-4 me-2"></i>
+                                    <div>
+                                        <div class="fw-bold action-title">Langkah 1: Menunggu Persetujuan TTD Admin</div>
+                                        <small class="action-desc">TTD digital Anda sudah diunggah dan sedang diverifikasi oleh Admin sebelum peminjaman alat dapat dilakukan.</small>
+                                    </div>
                                 </div>
-                            </div>
-                            <a href="{{ route('profile.index') }}" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold">
-                                <i class="bi bi-upload me-1"></i> Upload TTD Sekarang
-                            </a>
+                                <a href="{{ route('profile.index') }}" class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-eye me-1"></i> Cek Status TTD
+                                </a>
+                            @elseif ($isSignatureRejected)
+                                <div class="d-flex align-items-center text-danger">
+                                    <i class="bi bi-x-circle-fill fs-4 me-2"></i>
+                                    <div>
+                                        <div class="fw-bold action-title">Langkah 1: Tanda Tangan Digital Ditolak Admin</div>
+                                        <small class="action-desc">Catatan: {{ Auth::user()->signature_rejection_note ?? 'Silakan unggah ulang tanda tangan sesuai ketentuan.' }}</small>
+                                    </div>
+                                </div>
+                                <a href="{{ route('profile.index') }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-upload me-1"></i> Unggah Ulang TTD
+                                </a>
+                            @else
+                                <div class="d-flex align-items-center text-warning">
+                                    <i class="bi bi-exclamation-triangle-fill fs-4 me-2"></i>
+                                    <div>
+                                        <div class="fw-bold action-title">Langkah 1: Unggah Tanda Tangan Digital</div>
+                                        <small class="action-desc">Anda wajib mengunggah TTD digital pada profil dan menunggu verifikasi Admin sebelum meminjam alat laboratorium.</small>
+                                    </div>
+                                </div>
+                                <a href="{{ route('profile.index') }}" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold">
+                                    <i class="bi bi-upload me-1"></i> Upload TTD Sekarang
+                                </a>
+                            @endif
                         @elseif (!$hasToolLoan)
                             <div class="d-flex align-items-center text-info">
                                 <i class="bi bi-info-circle-fill fs-4 me-2 text-primary"></i>

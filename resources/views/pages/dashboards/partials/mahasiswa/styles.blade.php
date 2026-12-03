@@ -378,11 +378,6 @@
             box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
         }
 
-        .stepper-item.rejected::after,
-        .stepper-item.rejected+.stepper-item::before {
-            background: #ef4444;
-        }
-
         /* Text labels */
         .step-label {
             font-size: 0.85rem;

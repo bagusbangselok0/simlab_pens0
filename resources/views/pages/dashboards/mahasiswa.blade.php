@@ -7,7 +7,12 @@
 
 @section('content')
     @php
-        $hasSignature = !empty(Auth::user()->signature_path);
+        $authUser = Auth::user();
+        $hasSignatureFile = !empty($authUser->signature_path);
+        $signatureStatus = $authUser->signature_status ?? 'none';
+        $hasSignature = $authUser->hasApprovedSignature();
+        $isSignaturePending = $hasSignatureFile && $signatureStatus === 'pending';
+        $isSignatureRejected = $signatureStatus === 'rejected';
 
         // ---------------------------------------------------------
         // STATUS PEMINJAMAN RUANG LAB
@@ -23,8 +28,14 @@
         $presensi = $pinjaman_lab_terakhir && $isApproved ? $pinjaman_lab_terakhir->presensiTerakhir : null;
         $presensiStatus = $presensi ? $presensi->status_presensi : null;
 
-        // Step 1: Upload TTD
-        $step1_status = $hasSignature ? 'completed' : 'active';
+        // Step 1: Upload & Verifikasi TTD
+        if ($hasSignature) {
+            $step1_status = 'completed';
+        } elseif ($isSignatureRejected) {
+            $step1_status = 'rejected';
+        } else {
+            $step1_status = 'active';
+        }
 
         // Step 2: Mengajukan Peminjaman Lab
         if (!$hasSignature) {
@@ -91,8 +102,8 @@
         $isToolRejected = $toolLoanStatus === 'ditolak';
         $isToolCancelled = $toolLoanStatus === 'dibatalkan';
 
-        // Tool Step 1: Upload TTD
-        $tool_step1_status = $hasSignature ? 'completed' : 'active';
+        // Tool Step 1: Upload & Verifikasi TTD
+        $tool_step1_status = $step1_status;
 
         // Tool Step 2: Pengajuan Alat
         if (!$hasSignature) {

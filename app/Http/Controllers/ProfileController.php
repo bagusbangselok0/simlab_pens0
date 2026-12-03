@@ -117,6 +117,13 @@ class ProfileController extends Controller
             $oldSignature = $user->signature_path;
             $filename = $storage->storeUserSignature($request->file('signature_path'), $user->id);
 
+            if ($filename === null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal menyimpan berkas tanda tangan ke server. Periksa izin direktori storage/app/private/signatures.',
+                ], 500);
+            }
+
             // Simpan nama file ke database & set status pending verifikasi
             $user->signature_path = $filename;
             $user->signature_status = 'pending';

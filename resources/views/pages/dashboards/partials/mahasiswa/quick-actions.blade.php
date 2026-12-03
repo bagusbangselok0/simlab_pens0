@@ -51,8 +51,16 @@
                     <i class="bi bi-pen-fill"></i>
                 </div>
                 <h6 class="fw-bold mb-1 quick-action-title">Tanda Tangan Digital</h6>
-                <p class="mb-0 quick-action-desc fw-semibold {{ $hasSignature ? 'text-success' : 'text-warning' }}">
-                    {{ $hasSignature ? 'Sudah Terverifikasi' : 'Belum Diunggah' }}
+                <p class="mb-0 quick-action-desc fw-semibold {{ $hasSignature ? 'text-success' : ($isSignatureRejected ? 'text-danger' : 'text-warning') }}">
+                    @if ($hasSignature)
+                        Sudah Terverifikasi
+                    @elseif ($isSignaturePending)
+                        Menunggu Verifikasi
+                    @elseif ($isSignatureRejected)
+                        Ditolak Admin
+                    @else
+                        Belum Diunggah
+                    @endif
                 </p>
             </a>
         </div>

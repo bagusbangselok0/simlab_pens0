@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -26,7 +27,7 @@ class SignatureStorageService
         return $clean;
     }
 
-    public function storeUserSignature(UploadedFile $file, int $userId): string
+    public function storeUserSignature(UploadedFile $file, int $userId): ?string
     {
         $ext = strtolower($file->extension() ?: $file->getClientOriginalExtension() ?: 'png');
         if (!in_array($ext, ['png', 'jpg', 'jpeg'], true)) {
@@ -34,7 +35,17 @@ class SignatureStorageService
         }
 
         $filename = 'sig_' . $userId . '_' . Str::uuid()->toString() . '.' . $ext;
-        Storage::disk('local')->putFileAs(self::USER_DIR, $file, $filename);
+        $stored = Storage::disk('local')->putFileAs(self::USER_DIR, $file, $filename);
+
+        if ($stored === false || !$this->userSignatureExists($filename)) {
+            Log::error('Gagal menyimpan file TTD user ke storage private.', [
+                'user_id' => $userId,
+                'target_dir' => Storage::disk('local')->path(self::USER_DIR),
+                'filename' => $filename,
+            ]);
+
+            return null;
+        }
 
         return $filename;
     }
@@ -62,7 +73,16 @@ class SignatureStorageService
 
         $ext = $declaredMime === 'png' ? 'png' : 'jpg';
         $filename = 'mhs_' . Str::uuid()->toString() . '.' . $ext;
-        Storage::disk('local')->put(self::LOGBOOK_DIR . '/' . $filename, $binary);
+        $stored = Storage::disk('local')->put(self::LOGBOOK_DIR . '/' . $filename, $binary);
+
+        if ($stored === false || !$this->logbookSignatureExists($filename)) {
+            Log::error('Gagal menyimpan file TTD logbook ke storage private.', [
+                'target_dir' => Storage::disk('local')->path(self::LOGBOOK_DIR),
+                'filename' => $filename,
+            ]);
+
+            return null;
+        }
 
         return $filename;
     }
@@ -85,7 +105,11 @@ class SignatureStorageService
         }
 
         $filename = 'mhs_profile_' . Str::uuid()->toString() . '.' . $ext;
-        Storage::disk('local')->put(self::LOGBOOK_DIR . '/' . $filename, $bytes);
+        $stored = Storage::disk('local')->put(self::LOGBOOK_DIR . '/' . $filename, $bytes);
+
+        if ($stored === false || !$this->logbookSignatureExists($filename)) {
+            return null;
+        }
 
         return $filename;
     }

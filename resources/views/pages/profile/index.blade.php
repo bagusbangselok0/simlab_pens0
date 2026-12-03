@@ -213,6 +213,8 @@
                         if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
                             let errors = xhr.responseJSON.errors;
                             Swal.fire('Error', (errors.signature_path ? errors.signature_path[0] : 'File tidak valid'), 'error');
+                        } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                            Swal.fire('Error', xhr.responseJSON.message, 'error');
                         } else {
                             Swal.fire('Error', 'Terjadi kesalahan saat mengunggah tanda tangan',
                                 'error');

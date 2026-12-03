@@ -821,7 +821,7 @@
                                 <h6 class="mb-0" style="font-size: 0.88rem;">
                                     {{ Auth::user()->nama_asli ?? 'User' }}</h6>
                                 <small class="text-muted" style="font-size: 0.74rem;">
-                                    {{ Auth::user()->isKalab() && Auth::user()->role_id !== 1 ? 'Kepala Laboratorium' : (Auth::user()->role->nama_role ?? 'Role') }}
+                                    {{ Auth::user()->isKalab() && Auth::user()->role?->slug !== 'admin' ? 'Kepala Laboratorium' : Auth::user()->role->nama_role ?? 'Role' }}
                                 </small>
                             </div>
                         </a>
@@ -843,9 +843,8 @@
                                     <div class="min-w-0">
                                         <h6 class="mb-0 text-truncate" style="font-size: 0.88rem;">
                                             {{ Auth::user()->nama_asli ?? 'User' }}</h6>
-                                        <small class="text-muted d-block text-truncate"
-                                            style="font-size: 0.74rem;">
-                                            {{ Auth::user()->isKalab() && Auth::user()->role_id !== 1 ? 'Kepala Laboratorium' : (Auth::user()->role->nama_role ?? 'Role') }}
+                                        <small class="text-muted d-block text-truncate" style="font-size: 0.74rem;">
+                                            {{ Auth::user()->isKalab() && Auth::user()->role?->slug !== 'admin' ? 'Kepala Laboratorium' : Auth::user()->role->nama_role ?? 'Role' }}
                                         </small>
                                     </div>
                                 </div>

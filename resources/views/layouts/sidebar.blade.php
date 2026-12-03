@@ -1,13 +1,13 @@
 @php
     $authUser = Auth::user();
-    $roleSlug = $authUser?->role?->slug;
+    $roleSlug = strtolower((string) ($authUser?->role?->slug ?? ''));
     $roleId = (int) ($authUser?->role_id ?? 0);
 
-    $isAdmin = $roleId === 1 || $roleSlug === 'admin';
-    $isMahasiswa = $roleId === 2 || $roleSlug === 'mahasiswa';
-    $isPlp = $roleId === 3 || $roleSlug === 'plp';
-    $isSatpam = $roleId === 4 || $roleSlug === 'satpam';
-    $isDosen = $roleId === 5 || $roleSlug === 'dosen';
+    $isAdmin = $roleSlug !== '' ? $roleSlug === 'admin' : $roleId === 1;
+    $isDosen = $roleSlug !== '' ? $roleSlug === 'dosen' : $roleId === 2;
+    $isPlp = $roleSlug !== '' ? $roleSlug === 'plp' : $roleId === 3;
+    $isSatpam = $roleSlug !== '' ? $roleSlug === 'satpam' : $roleId === 4;
+    $isMahasiswa = $roleSlug !== '' ? $roleSlug === 'mahasiswa' : $roleId === 5;
     $isKalab = $authUser ? $authUser->isKalab() : false;
 
     $roleLabel = ($isKalab && !$isAdmin)
@@ -15,7 +15,7 @@
         : ($authUser?->role?->nama_role ?? 'Pengguna');
 
     $needsSignature = $isMahasiswa || $isPlp || $isDosen;
-    $hasSignature = !empty($authUser?->signature_path);
+    $hasSignature = $authUser ? $authUser->hasApprovedSignature() : false;
 
     $badges = array_merge([
         'approval_lab' => 0,

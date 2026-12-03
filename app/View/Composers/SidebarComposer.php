@@ -33,12 +33,12 @@ class SidebarComposer
         }
 
         try {
-            $roleSlug = $user->role?->slug;
+            $roleSlug = strtolower((string) ($user->role?->slug ?? ''));
             $roleId = (int) ($user->role_id ?? 0);
-            $isAdmin = $roleId === 1 || $roleSlug === 'admin';
-            $isPlp = $roleId === 3 || $roleSlug === 'plp';
-            $isSatpam = $roleId === 4 || $roleSlug === 'satpam';
-            $isDosen = $roleId === 5 || $roleSlug === 'dosen';
+            $isAdmin = $roleSlug !== '' ? $roleSlug === 'admin' : $roleId === 1;
+            $isDosen = $roleSlug !== '' ? $roleSlug === 'dosen' : $roleId === 2;
+            $isPlp = $roleSlug !== '' ? $roleSlug === 'plp' : $roleId === 3;
+            $isSatpam = $roleSlug !== '' ? $roleSlug === 'satpam' : $roleId === 4;
             $isKalab = $user->isKalab();
 
             if ($isAdmin) {
