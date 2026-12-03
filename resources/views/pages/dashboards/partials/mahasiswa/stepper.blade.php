@@ -1,22 +1,25 @@
     <!-- 3. Interactive Stepper Timeline (Status Peminjaman Terkini) -->
-    <div class="card stepper-card">
+    <div class="card stepper-card mhs-section">
         <div class="card-header pb-0 pt-3 px-3 px-sm-4 bg-transparent border-0 d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
             <div>
-                <h5 class="card-title mb-1 fs-6 fs-sm-5 d-flex align-items-center fw-bold">
-                    <i class="bi bi-diagram-3-fill text-indigo me-2"></i>Status Alur Peminjaman Terkini
+                <h5 class="mhs-section-heading mb-1 d-flex align-items-center gap-2">
+                    <span class="mhs-heading-icon icon-bg-indigo">
+                        <i class="bi bi-diagram-3-fill"></i>
+                    </span>
+                    <span>Status Alur Peminjaman Terkini</span>
                 </h5>
                 <p class="text-muted small mb-0">Lacak tahapan proses peminjaman ruang atau alat laboratorium Anda secara real-time.</p>
             </div>
             <ul class="nav nav-pills nav-pills-custom" id="stepperTabs" role="tablist">
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link {{ $preferToolTab ? '' : 'active' }} py-1 px-3 rounded-pill fw-semibold small"
+                    <button class="nav-link {{ $preferToolTab ? '' : 'active' }} rounded-pill fw-semibold"
                         id="pills-lab-tab" data-bs-toggle="pill" data-bs-target="#pills-stepper-lab" type="button" role="tab"
                         aria-controls="pills-stepper-lab" aria-selected="{{ $preferToolTab ? 'false' : 'true' }}">
                         <i class="bi bi-door-open me-1"></i> Ruang Lab
                     </button>
                 </li>
                 <li class="nav-item ms-1" role="presentation">
-                    <button class="nav-link {{ $preferToolTab ? 'active' : '' }} py-1 px-3 rounded-pill fw-semibold small"
+                    <button class="nav-link {{ $preferToolTab ? 'active' : '' }} rounded-pill fw-semibold"
                         id="pills-alat-tab" data-bs-toggle="pill" data-bs-target="#pills-stepper-alat" type="button" role="tab"
                         aria-controls="pills-stepper-alat" aria-selected="{{ $preferToolTab ? 'true' : 'false' }}">
                         <i class="bi bi-tools me-1"></i> Alat Lab
@@ -27,10 +30,13 @@
                 </li>
             </ul>
         </div>
-        <div class="card-body px-3 px-sm-4 pb-4">
+        <div class="card-body px-3 px-sm-4 pb-3 pb-sm-4">
             <div class="tab-content" id="stepperTabContent">
                 {{-- TAB STEPPER: RUANG LAB --}}
                 <div class="tab-pane fade {{ $preferToolTab ? '' : 'show active' }}" id="pills-stepper-lab" role="tabpanel" aria-labelledby="pills-lab-tab">
+                    <div class="d-md-none text-muted small mt-2 px-1" style="font-size: 0.72rem;">
+                        <i class="bi bi-arrows-expand-vertical me-1" style="display: inline-block; transform: rotate(90deg);"></i>Geser ke samping untuk melihat seluruh tahap alur
+                    </div>
                     <div class="stepper-container">
                         <div class="stepper-wrapper">
                             <!-- Step 1: Upload TTD -->
@@ -270,6 +276,9 @@
 
                 {{-- TAB STEPPER: ALAT LAB --}}
                 <div class="tab-pane fade {{ $preferToolTab ? 'show active' : '' }}" id="pills-stepper-alat" role="tabpanel" aria-labelledby="pills-alat-tab">
+                    <div class="d-md-none text-muted small mt-2 px-1" style="font-size: 0.72rem;">
+                        <i class="bi bi-arrows-expand-vertical me-1" style="display: inline-block; transform: rotate(90deg);"></i>Geser ke samping untuk melihat seluruh tahap alur
+                    </div>
                     <div class="stepper-container">
                         <div class="stepper-wrapper stepper-5">
                             <!-- Step 1: Upload TTD -->
@@ -422,7 +431,7 @@
                                     <small class="action-desc">Tunjukkan bukti persetujuan kepada PLP di ruang laboratorium asal alat untuk serah terima fisik.</small>
                                 </div>
                             </div>
-                            <div class="d-flex gap-2">
+                            <div class="d-flex gap-2 action-box-actions">
                                 @if ($pinjaman_alat_terakhir)
                                     <a href="{{ route('peminjaman-alat.cetak', $pinjaman_alat_terakhir->id) }}" target="_blank"
                                         class="btn btn-success btn-sm rounded-pill px-3 fw-bold">

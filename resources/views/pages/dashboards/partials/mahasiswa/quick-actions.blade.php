@@ -1,5 +1,5 @@
     <!-- 2. Quick Action Grid (Kartu Pintas Interaktif) -->
-    <div class="row row-cols-2 row-cols-md-3 g-3 mb-4">
+    <div class="row row-cols-2 row-cols-md-3 g-2 g-sm-3 mhs-section mb-4">
         <div class="col">
             <a href="{{ route('jadwal-lab.index') }}" class="quick-action-card">
                 <div class="quick-action-icon icon-bg-green">
@@ -51,7 +51,7 @@
                     <i class="bi bi-pen-fill"></i>
                 </div>
                 <h6 class="fw-bold mb-1 quick-action-title">Tanda Tangan Digital</h6>
-                <p class="mb-0 quick-action-desc">
+                <p class="mb-0 quick-action-desc fw-semibold {{ $hasSignature ? 'text-success' : 'text-warning' }}">
                     {{ $hasSignature ? 'Sudah Terverifikasi' : 'Belum Diunggah' }}
                 </p>
             </a>
