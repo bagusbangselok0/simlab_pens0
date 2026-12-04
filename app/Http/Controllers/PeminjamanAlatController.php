@@ -30,17 +30,28 @@ class PeminjamanAlatController extends Controller
         $user = Auth::user();
 
         // Data ruangan / lab untuk pilihan lokasi
-        $labs = Lab::orderBy('nama_lab')->get();
+        $labs = Lab::with('labManager.plp')->orderBy('nama_lab')->get();
 
         if ($request->ajax()) {
             $query = PeminjamanAlat::with(['lab', 'plp', 'details.inventarisRuangan.lab'])
                 ->where('mahasiswa_id', $user->id)
                 ->orderBy('created_at', 'desc');
 
+            $statusGroup = $request->input('status_group');
+            if ($statusGroup === 'pending') {
+                $query->where('status', 'pending_plp');
+            } elseif ($statusGroup === 'active') {
+                $query->whereIn('status', ['disetujui', 'sedang_dipinjam']);
+            } elseif ($statusGroup === 'completed') {
+                $query->where('status', 'selesai');
+            } elseif ($statusGroup === 'rejected') {
+                $query->whereIn('status', ['ditolak', 'dibatalkan']);
+            }
+
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('kode_peminjaman', function ($row) {
-                    return '<strong>' . e($row->kode_peminjaman) . '</strong>';
+                    return '<span class="fw-bold text-nowrap">' . e($row->kode_peminjaman) . '</span>';
                 })
                 ->addColumn('lab', function ($row) {
                     return $row->lab ? e($row->lab->nama_lab) : '<span class="text-muted">-</span>';
@@ -51,16 +62,16 @@ class PeminjamanAlatController extends Controller
                     $shown = $details->take(2);
                     $remaining = $total - 2;
 
-                    $html = '<ul class="list-unstyled mb-0">';
+                    $html = '<ul class="list-unstyled mb-0 small">';
                     foreach ($shown as $d) {
                         $badge = $d->is_manual
-                            ? ' <span class="badge bg-warning text-dark" style="font-size:0.7rem;">Input Manual</span>'
+                            ? ' <span class="badge bg-warning text-dark rounded-pill" style="font-size:0.66rem;">Manual</span>'
                             : '';
-                        $html .= '<li>• ' . e($d->nama_alat) . ' (' . (int) $d->jumlah . ' ' . e($d->satuan) . ')' . $badge . '</li>';
+                        $html .= '<li>&bull; ' . e($d->nama_alat) . ' (' . (int) $d->jumlah . ' ' . e($d->satuan) . ')' . $badge . '</li>';
                     }
 
                     if ($remaining > 0) {
-                        $html .= '<li class="text-muted fst-italic" style="font-size:0.8rem;">• .... (+' . (int) $remaining . ' alat lainnya)</li>';
+                        $html .= '<li class="text-muted fst-italic" style="font-size:0.75rem;">&bull; +' . (int) $remaining . ' alat lainnya</li>';
                     }
 
                     $html .= '</ul>';
@@ -70,25 +81,25 @@ class PeminjamanAlatController extends Controller
                     return $row->keperluan;
                 })
                 ->addColumn('waktu_pinjam', function ($row) {
-                    return $row->waktu_pinjam ? $row->waktu_pinjam->format('d-m-Y H:i') : '-';
+                    return $row->waktu_pinjam ? $row->waktu_pinjam->format('d M Y, H:i') : '-';
                 })
                 ->addColumn('rencana_kembali', function ($row) {
-                    return $row->rencana_kembali ? $row->rencana_kembali->format('d-m-Y H:i') : '-';
+                    return $row->rencana_kembali ? $row->rencana_kembali->format('d M Y, H:i') : '-';
                 })
                 ->addColumn('status', function ($row) {
                     return $row->status_badge;
                 })
                 ->addColumn('action', function ($row) {
                     $rowId = (int) $row->id;
-                    $btn = '<div class="btn-group" role="group">';
-                    $btn .= '<button type="button" class="btn btn-sm btn-info detailBtn" data-id="' . $rowId . '"><i class="bi bi-eye"></i> Detail</button>';
+                    $btn = '<div class="loan-action-group">';
+                    $btn .= '<button type="button" class="btn btn-sm btn-outline-info loan-action-btn detailBtn" data-id="' . $rowId . '" title="Lihat Detail"><i class="bi bi-eye"></i><span>Detail</span></button>';
 
                     if ($row->status === 'pending_plp') {
-                        $btn .= '<button type="button" class="btn btn-sm btn-danger cancelBtn ms-1" data-id="' . $rowId . '"><i class="bi bi-x-circle"></i> Batal</button>';
+                        $btn .= '<button type="button" class="btn btn-sm btn-outline-danger loan-action-btn cancelBtn" data-id="' . $rowId . '" title="Batalkan Pengajuan"><i class="bi bi-x-circle"></i><span>Batal</span></button>';
                     }
 
-                    if (in_array($row->status, ['disetujui', 'sedang_dipinjam', 'selesai'])) {
-                        $btn .= '<a href="' . e(route('peminjaman-alat.cetak', $rowId)) . '" target="_blank" class="btn btn-sm btn-secondary ms-1"><i class="bi bi-printer"></i> Cetak</a>';
+                    if (in_array($row->status, ['disetujui', 'sedang_dipinjam', 'selesai'], true)) {
+                        $btn .= '<a href="' . e(route('peminjaman-alat.cetak', $rowId)) . '" target="_blank" class="btn btn-sm btn-outline-secondary loan-action-btn" title="Cetak Surat PDF"><i class="bi bi-printer"></i><span>Cetak</span></a>';
                     }
 
                     $btn .= '</div>';
@@ -104,13 +115,25 @@ class PeminjamanAlatController extends Controller
         $maxActiveLoans = Setting::int(Setting::MAX_ACTIVE_LOANS, 'global', 2);
         $allowManual    = Setting::boolean(Setting::ALLOW_MANUAL_INPUT, 'global', true);
 
+        $baseQuery = PeminjamanAlat::where('mahasiswa_id', $user->id);
+        $stats = [
+            'total' => (clone $baseQuery)->count(),
+            'pending' => (clone $baseQuery)->where('status', 'pending_plp')->count(),
+            'active' => (clone $baseQuery)->whereIn('status', ['disetujui', 'sedang_dipinjam'])->count(),
+            'completed' => (clone $baseQuery)->where('status', 'selesai')->count(),
+            'rejected' => (clone $baseQuery)->whereIn('status', ['ditolak', 'dibatalkan'])->count(),
+        ];
+        $activeLoansCount = $stats['pending'] + $stats['active'];
+
         return view('pages.peminjaman_alat.index', compact(
             'title',
             'labs',
             'maxItems',
             'maxLoanDays',
             'maxActiveLoans',
-            'allowManual'
+            'allowManual',
+            'stats',
+            'activeLoansCount'
         ));
     }
 

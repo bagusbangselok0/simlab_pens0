@@ -1,201 +1,163 @@
 @extends('layouts.app')
 
+@section('styles')
+    @include('pages.partials.mahasiswa-loan-styles')
+@endsection
+
 @section('content')
-    <style>
-        /* =========================================================
-                                           Responsive Mobile Styling & Dark/Light Theme Integration
-                                           ========================================================= */
-        @media (max-width: 767.98px) {
-            #addPeminjamanAlatModal .modal-dialog {
-                margin: 0.5rem auto;
-                max-width: calc(100% - 1rem);
-            }
+    @php
+        $authUser = Auth::user();
+        $hasApprovedTtd = $authUser ? $authUser->hasApprovedSignature() : false;
+        $sigStatus = $authUser?->signature_status ?? 'none';
+        $hasSigFile = !empty($authUser?->signature_path);
+        $activeLoansVal = (int) ($activeLoansCount ?? 0);
+        $isActiveQuotaFull = $activeLoansVal >= (int) $maxActiveLoans;
+        $statsData = array_merge([
+            'total' => 0,
+            'pending' => 0,
+            'active' => 0,
+            'completed' => 0,
+            'rejected' => 0,
+        ], $stats ?? []);
+    @endphp
 
-            #addPeminjamanAlatModal .modal-body {
-                padding: 1rem 0.75rem;
-            }
-
-            /* Nonaktifkan overflow table-responsive pada mobile agar layout card mengalir vertikal */
-            #addPeminjamanAlatModal .table-responsive {
-                overflow: visible !important;
-                margin-bottom: 0.5rem !important;
-            }
-
-            #tableItems,
-            #tableItems tbody {
-                display: block;
-                width: 100% !important;
-            }
-
-            #tableItems thead {
-                display: none !important;
-            }
-
-            /* Base Card Styling (Mobile) */
-            #tableItems tr.alat-item-row {
-                display: flex;
-                flex-wrap: wrap;
-                border-radius: 0.75rem;
-                padding: 0.85rem;
-                margin-bottom: 0.85rem;
-                position: relative;
-                transition: background-color 0.2s ease, border-color 0.2s ease;
-            }
-
-            #tableItems tr.alat-item-row>td {
-                display: block;
-                padding: 0.25rem 0;
-                border: none;
-            }
-
-            .alat-col-header {
-                width: 100% !important;
-                margin-bottom: 0.5rem;
-            }
-
-            .alat-col-sumber {
-                width: 100% !important;
-                margin-bottom: 0.5rem;
-            }
-
-            .alat-col-nama {
-                width: 100% !important;
-                margin-bottom: 0.5rem;
-            }
-
-            .alat-col-jumlah {
-                width: calc(50% - 0.35rem) !important;
-                margin-right: 0.7rem;
-                margin-bottom: 0.5rem;
-            }
-
-            .alat-col-satuan {
-                width: calc(50% - 0.35rem) !important;
-                margin-bottom: 0.5rem;
-            }
-
-            .alat-col-keterangan {
-                width: 100% !important;
-                margin-bottom: 0.25rem;
-            }
-
-            /* Ukuran input dan select nyaman disentuh di layar sentuh HP */
-            #addPeminjamanAlatModal .form-control,
-            #addPeminjamanAlatModal .form-select {
-                font-size: 14.5px;
-                min-height: 40px;
-            }
-        }
-
-        /* ---------------------------------------------------------
-                                           LIGHT MODE (Default & Eksplisit html[data-bs-theme="light"])
-                                           --------------------------------------------------------- */
-        #tableItems tr.alat-item-row,
-        html:not([data-bs-theme="dark"]) #tableItems tr.alat-item-row,
-        html[data-bs-theme="light"] #tableItems tr.alat-item-row {
-            background-color: #ffffff !important;
-            border: 1px solid #e2e8f0 !important;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05) !important;
-        }
-
-        .alat-card-header,
-        html:not([data-bs-theme="dark"]) .alat-card-header,
-        html[data-bs-theme="light"] .alat-card-header {
-            background-color: #f8fafc !important;
-            border: 1px solid #e2e8f0 !important;
-        }
-
-        .alat-card-label,
-        html:not([data-bs-theme="dark"]) .alat-card-label,
-        html[data-bs-theme="light"] .alat-card-label {
-            color: #475569 !important;
-        }
-
-        .alat-input-readonly,
-        html:not([data-bs-theme="dark"]) .alat-input-readonly,
-        html[data-bs-theme="light"] .alat-input-readonly {
-            background-color: #f1f5f9 !important;
-            color: #334155 !important;
-            border: 1px solid #cbd5e1 !important;
-        }
-
-        #btnTambahBarisBawah,
-        html:not([data-bs-theme="dark"]) #btnTambahBarisBawah,
-        html[data-bs-theme="light"] #btnTambahBarisBawah {
-            border: 1px dashed #435ebe !important;
-            color: #435ebe !important;
-            background-color: #f8fafc !important;
-        }
-
-        #btnTambahBarisBawah:hover,
-        html:not([data-bs-theme="dark"]) #btnTambahBarisBawah:hover,
-        html[data-bs-theme="light"] #btnTambahBarisBawah:hover {
-            background-color: #435ebe !important;
-            color: #ffffff !important;
-        }
-
-        /* ---------------------------------------------------------
-                                           DARK MODE (HANYA saat html[data-bs-theme="dark"])
-                                           --------------------------------------------------------- */
-        html[data-bs-theme="dark"] #tableItems tr.alat-item-row {
-            background-color: #1e1e2d !important;
-            border: 1px solid #35354f !important;
-            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3) !important;
-        }
-
-        html[data-bs-theme="dark"] .alat-card-header {
-            background-color: #151521 !important;
-            border: 1px solid #35354f !important;
-        }
-
-        html[data-bs-theme="dark"] .alat-card-label {
-            color: #9899ac !important;
-        }
-
-        html[data-bs-theme="dark"] .alat-input-readonly {
-            background-color: #151521 !important;
-            color: #9899ac !important;
-            border: 1px solid #35354f !important;
-        }
-
-        /* Header tabel desktop di dark mode */
-        html[data-bs-theme="dark"] #tableItems thead.table-light th {
-            background-color: #1b1b29 !important;
-            color: #c2c2d9 !important;
-            border-color: #35354f !important;
-        }
-
-        /* Alert ketentuan di Dark Mode */
-        html[data-bs-theme="dark"] #addPeminjamanAlatModal .alert-light-primary {
-            background-color: rgba(67, 94, 190, 0.15) !important;
-            color: #b7c3ef !important;
-            border: 1px solid rgba(67, 94, 190, 0.3) !important;
-        }
-
-        /* Tombol tambah baris bawah di Dark Mode */
-        html[data-bs-theme="dark"] #btnTambahBarisBawah {
-            border: 1px dashed #435ebe !important;
-            color: #b7c3ef !important;
-            background-color: rgba(67, 94, 190, 0.1) !important;
-        }
-
-        html[data-bs-theme="dark"] #btnTambahBarisBawah:hover {
-            background-color: #435ebe !important;
-            color: #ffffff !important;
-        }
-    </style>
-    <section class="section">
-        <div class="card">
-            <div class="card-header d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-                <h5 class="card-title mb-0">Daftar Peminjaman Alat Laboratorium</h5>
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addPeminjamanAlatModal"
-                    id="btnTambahPeminjaman">
-                    <i class="bi bi-plus-circle me-1"></i> Ajukan Peminjaman Alat
-                </button>
+    {{-- Upfront Guardrail Banner --}}
+    @if (!$hasApprovedTtd)
+        <div class="loan-guardrail {{ $sigStatus === 'rejected' ? 'is-danger' : '' }} mb-3 d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-2 gap-md-3">
+            <div class="d-flex align-items-start gap-2">
+                <i class="bi {{ $sigStatus === 'rejected' ? 'bi-x-circle-fill text-danger' : ($sigStatus === 'pending' && $hasSigFile ? 'bi-hourglass-split text-warning' : 'bi-exclamation-triangle-fill text-warning') }} fs-5 flex-shrink-0 mt-1 mt-md-0"></i>
+                <div>
+                    <div class="loan-guardrail-title">
+                        @if ($sigStatus === 'pending' && $hasSigFile)
+                            Tanda Tangan Digital Sedang Menunggu Verifikasi Admin
+                        @elseif ($sigStatus === 'rejected')
+                            Tanda Tangan Digital Ditolak Admin
+                        @else
+                            Tanda Tangan Digital Belum Diunggah
+                        @endif
+                    </div>
+                    <div class="loan-guardrail-desc">
+                        @if ($sigStatus === 'pending' && $hasSigFile)
+                            Anda sudah mengunggah TTD digital, namun peminjaman alat baru dapat diajukan setelah Admin menyetujui tanda tangan Anda.
+                        @elseif ($sigStatus === 'rejected')
+                            {{ $authUser?->signature_rejection_note ? 'Alasan: ' . $authUser->signature_rejection_note . ' — ' : '' }}Harap unggah ulang TTD digital Anda di halaman Profil sebelum meminjam alat lab.
+                        @else
+                            Unggah TTD digital terlebih dahulu di halaman Profil dan tunggu verifikasi Admin sebelum mengajukan peminjaman alat laboratorium.
+                        @endif
+                    </div>
+                </div>
             </div>
-            <div class="card-body">
+            <a href="{{ route('profile.index') }}#ttd" class="btn {{ $sigStatus === 'rejected' ? 'btn-danger' : 'btn-warning' }} btn-sm fw-semibold rounded-pill px-3 text-nowrap">
+                <i class="bi bi-pen-fill me-1"></i>{{ $sigStatus === 'pending' && $hasSigFile ? 'Cek Status TTD' : 'Buka Profil & TTD' }}
+            </a>
+        </div>
+    @elseif ($isActiveQuotaFull)
+        <div class="loan-guardrail mb-3 d-flex align-items-start gap-2">
+            <i class="bi bi-info-circle-fill text-warning fs-5 flex-shrink-0 mt-1 mt-md-0"></i>
+            <div>
+                <div class="loan-guardrail-title">Batas Pinjaman Alat Aktif Tercapai ({{ $activeLoansVal }}/{{ $maxActiveLoans }})</div>
+                <div class="loan-guardrail-desc">Anda memiliki {{ $activeLoansVal }} peminjaman alat yang masih menunggu atau sedang berjalan. Selesaikan pengembalian alat terlebih dahulu sebelum mengajukan peminjaman baru.</div>
+            </div>
+        </div>
+    @endif
+
+    {{-- 4 Summary KPI Cards --}}
+    <div class="row row-cols-2 row-cols-lg-4 g-2 g-sm-3 mb-3">
+        <div class="col">
+            <div class="loan-stat-card d-flex align-items-center justify-content-between gap-2">
+                <div class="loan-stat-body min-w-0">
+                    <div class="loan-stat-value">{{ $statsData['total'] }}</div>
+                    <div class="loan-stat-label text-truncate">Total Pengajuan</div>
+                </div>
+                <div class="loan-stat-icon icon-bg-purple">
+                    <i class="bi bi-tools"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="loan-stat-card d-flex align-items-center justify-content-between gap-2">
+                <div class="loan-stat-body min-w-0">
+                    <div class="loan-stat-value">{{ $statsData['pending'] }}</div>
+                    <div class="loan-stat-label text-truncate">Menunggu PLP</div>
+                </div>
+                <div class="loan-stat-icon icon-bg-amber">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="loan-stat-card d-flex align-items-center justify-content-between gap-2">
+                <div class="loan-stat-body min-w-0">
+                    <div class="loan-stat-value {{ $isActiveQuotaFull ? 'text-warning' : '' }}">{{ $activeLoansVal }}/{{ $maxActiveLoans }}</div>
+                    <div class="loan-stat-label text-truncate">Pinjaman Aktif</div>
+                </div>
+                <div class="loan-stat-icon {{ $isActiveQuotaFull ? 'icon-bg-red' : 'icon-bg-indigo' }}">
+                    <i class="bi bi-box-seam-fill"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="loan-stat-card d-flex align-items-center justify-content-between gap-2">
+                <div class="loan-stat-body min-w-0">
+                    <div class="loan-stat-value">{{ $statsData['completed'] }}</div>
+                    <div class="loan-stat-label text-truncate">Selesai Dikembalikan</div>
+                </div>
+                <div class="loan-stat-icon icon-bg-green">
+                    <i class="bi bi-patch-check-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Main Table Panel --}}
+    <section class="section">
+        <div class="card loan-panel">
+            <div class="card-header px-3 px-sm-4 py-3">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+                    <div class="d-flex align-items-center gap-2 gap-sm-3">
+                        <div class="loan-icon-box icon-bg-purple">
+                            <i class="bi bi-tools"></i>
+                        </div>
+                        <div>
+                            <h5 class="loan-section-title">Peminjaman Alat &amp; Inventaris Lab</h5>
+                            <p class="loan-section-sub">Ajukan peminjaman instrumen atau peralatan laboratorium per NUP maupun input manual.</p>
+                        </div>
+                    </div>
+                    <div class="loan-header-actions d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                        <button type="button"
+                            class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold {{ (!$hasApprovedTtd || $isActiveQuotaFull) ? 'opacity-75' : '' }}"
+                            id="btnTambahPeminjaman">
+                            <i class="bi bi-plus-lg me-1"></i>Ajukan Peminjaman Alat
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Status Filter Pills --}}
+                <div class="scroll-cue-wrapper mt-3">
+                    <div class="scroll-cue-list loan-filter-pills" id="alatFilterPills">
+                        <button type="button" class="loan-filter-pill active" data-status-group="">
+                            Semua ({{ $statsData['total'] }})
+                        </button>
+                        <button type="button" class="loan-filter-pill" data-status-group="pending">
+                            Menunggu PLP ({{ $statsData['pending'] }})
+                        </button>
+                        <button type="button" class="loan-filter-pill" data-status-group="active">
+                            Aktif / Dipinjam ({{ $statsData['active'] }})
+                        </button>
+                        <button type="button" class="loan-filter-pill" data-status-group="completed">
+                            Selesai ({{ $statsData['completed'] }})
+                        </button>
+                        <button type="button" class="loan-filter-pill" data-status-group="rejected">
+                            Ditolak / Batal ({{ $statsData['rejected'] }})
+                        </button>
+                    </div>
+                    <span class="scroll-cue-chevron" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
+                </div>
+            </div>
+
+            <div class="card-body px-3 px-sm-4 py-3">
                 <div class="table-responsive">
-                    <table id="peminjamanAlatTable" class="table table-striped w-100">
+                    <table id="peminjamanAlatTable" class="table table-hover loan-table loan-mobile-cards w-100">
                         <thead>
                             <tr>
                                 <th>No</th>
@@ -205,7 +167,7 @@
                                 <th>Keperluan</th>
                                 <th>Waktu Pinjam</th>
                                 <th>Rencana Kembali</th>
-                                <th>Status</th>
+                                <th class="text-center">Status</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
@@ -216,75 +178,108 @@
         </div>
     </section>
 
-    <!-- Modal Ajukan Peminjaman Alat -->
-    <div class="modal fade" id="addPeminjamanAlatModal" tabindex="-1" role="dialog"
+    {{-- Modal Ajukan Peminjaman Alat --}}
+    <div class="modal fade loan-modal" id="addPeminjamanAlatModal" tabindex="-1"
         aria-labelledby="addPeminjamanAlatModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-xl" role="document">
-            <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title text-white" id="addPeminjamanAlatModalLabel">
-                        <i class="bi bi-tools"></i> Form Pengajuan Peminjaman Alat Lab
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                        aria-label="Close"></button>
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <form id="addPeminjamanAlatForm" method="POST" action="javascript:void(0);" class="modal-content">
+                @csrf
+                <div class="modal-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="loan-heading-icon icon-bg-purple">
+                            <i class="bi bi-tools"></i>
+                        </span>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0" id="addPeminjamanAlatModalLabel" style="font-size: 1rem;">Form Pengajuan Peminjaman Alat Lab</h5>
+                            <small class="text-muted d-none d-sm-block">Pilih ruangan asal alat, tentukan durasi, lalu tambahkan alat yang dibutuhkan.</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
-                <div class="modal-body">
-                    <form id="addPeminjamanAlatForm" method="POST" action="javascript:void(0);">
-                        @csrf
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="lab_id" class="form-label fw-bold">Pilih Ruangan / Lab Asal Alat <span
-                                        class="text-danger">*</span></label>
+
+                <div class="modal-body px-3 px-sm-4 py-3">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="lab_id" class="form-label fw-semibold small">Pilih Ruangan / Lab Asal Alat <span class="text-danger">*</span></label>
                                 <select name="lab_id" id="lab_id" class="form-select" required>
                                     <option value="">-- Pilih Ruangan / Lab Terlebih Dahulu --</option>
                                     @foreach ($labs as $lab)
-                                        <option value="{{ $lab->id }}">{{ $lab->nama_lab }} ({{ $lab->lokasi }})
+                                        @php
+                                            $plpAlatName = $lab->labManager?->plp?->full_name ?: $lab->labManager?->plp?->nama_asli ?: 'Belum ditetapkan';
+                                        @endphp
+                                        <option value="{{ $lab->id }}"
+                                            data-lokasi="{{ $lab->lokasi ?? '-' }}"
+                                            data-plp="{{ $plpAlatName }}">
+                                            {{ $lab->nama_lab }} ({{ $lab->lokasi }})
                                         </option>
                                     @endforeach
                                 </select>
-                                <span class="text-danger error-text" id="labIdError"></span>
-                                <small class="text-muted d-block mt-1">
-                                    <i class="bi bi-info-circle"></i> Memilih ruangan akan otomatis memuat daftar alat
-                                    inventaris yang tersedia di ruangan tersebut.
-                                </small>
+                                <span class="text-danger small d-block mt-1 error-text" id="labIdError"></span>
+
+                                {{-- Dynamic Lab & Inventory Availability Strip --}}
+                                <div id="alatLabContextBox" class="loan-lab-context mt-2 d-none">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                        <div>
+                                            <span class="fw-semibold"><i class="bi bi-geo-alt me-1 text-primary"></i>Lokasi:</span>
+                                            <span id="ctxAlatLokasi">-</span>
+                                        </div>
+                                        <span id="ctxAlatAvailabilityBadge" class="loan-badge is-info">
+                                            <i class="bi bi-hourglass-split"></i> Memuat inventaris...
+                                        </span>
+                                    </div>
+                                    <div class="small text-muted mt-1">
+                                        <strong>PLP Penanggung Jawab:</strong> <span id="ctxAlatPlp">-</span>
+                                    </div>
+                                </div>
                             </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label for="keperluan" class="form-label fw-bold">Tujuan / Keperluan Peminjaman <span
-                                        class="text-danger">*</span></label>
-                                <textarea name="keperluan" id="keperluan" rows="2" class="form-control"
+                            <div class="col-md-6">
+                                <label for="keperluan" class="form-label fw-semibold small">Tujuan / Keperluan Peminjaman <span class="text-danger">*</span></label>
+                                <textarea name="keperluan" id="keperluan" rows="2" class="form-control" maxlength="1000"
                                     placeholder="Contoh: Praktikum Mandiri / Tugas Akhir Pembuatan Robot" required></textarea>
-                                <span class="text-danger error-text" id="keperluanError"></span>
+                                <span class="text-danger small d-block mt-1 error-text" id="keperluanError"></span>
                             </div>
                         </div>
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="waktu_pinjam" class="form-label fw-bold">Waktu Mulai Pinjam <span
-                                        class="text-danger">*</span></label>
-                                <input type="datetime-local" name="waktu_pinjam" id="waktu_pinjam" class="form-control"
-                                    required>
-                                <span class="text-danger error-text" id="waktuPinjamError"></span>
+                        <div class="row g-3 mb-2">
+                            <div class="col-md-6">
+                                <label for="waktu_pinjam" class="form-label fw-semibold small">Waktu Mulai Pinjam <span class="text-danger">*</span></label>
+                                <input type="datetime-local" name="waktu_pinjam" id="waktu_pinjam" class="form-control" required>
+                                <span class="text-danger small d-block mt-1 error-text" id="waktuPinjamError"></span>
                             </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label for="rencana_kembali" class="form-label fw-bold">Rencana Waktu Pengembalian <span
-                                        class="text-danger">*</span></label>
-                                <input type="datetime-local" name="rencana_kembali" id="rencana_kembali"
-                                    class="form-control" required>
-                                <span class="text-danger error-text" id="rencanaKembaliError"></span>
+                            <div class="col-md-6">
+                                <label for="rencana_kembali" class="form-label fw-semibold small">Rencana Waktu Pengembalian <span class="text-danger">*</span></label>
+                                <input type="datetime-local" name="rencana_kembali" id="rencana_kembali" class="form-control" required>
+                                <span class="text-danger small d-block mt-1 error-text" id="rencanaKembaliError"></span>
                             </div>
                         </div>
 
-                        <hr>
+                        {{-- Live Duration Indicator --}}
+                        <div class="mb-3">
+                            <span id="alatDurationBadge" class="loan-duration-pill">
+                                <i class="bi bi-clock"></i> Pilih waktu pinjam dan rencana kembali untuk melihat durasi
+                            </span>
+                        </div>
 
-                        <!-- Repeater Daftar Alat -->
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <h6 class="fw-bold mb-0"><i class="bi bi-card-checklist"></i> Daftar Alat yang Ingin Dipinjam
-                            </h6>
-                            <button type="button" class="btn btn-sm btn-outline-primary" id="btnTambahBarisAlat">
-                                <i class="bi bi-plus-lg"></i> Tambah Baris Alat
-                            </button>
+                        <hr class="my-3 opacity-25">
+
+                        {{-- Repeater Daftar Alat Header + Quick Filter + Counter --}}
+                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <h6 class="fw-bold mb-0"><i class="bi bi-card-checklist me-1 text-primary"></i>Daftar Alat yang Ingin Dipinjam</h6>
+                                <span id="alatItemCounterBadge" class="loan-badge is-primary">0 / {{ $maxItems }} item</span>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <div class="input-group input-group-sm loan-inv-search">
+                                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                    <input type="text" id="filterInventarisInput" class="form-control"
+                                        placeholder="Cari nama alat / NUP...">
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold d-none d-md-inline-flex align-items-center" id="btnTambahBarisAlat">
+                                    <i class="bi bi-plus-lg me-1"></i>Tambah Baris
+                                </button>
+                            </div>
                         </div>
 
                         <div class="table-responsive mb-2">
@@ -299,138 +294,139 @@
                                         <th style="width: 5%;">Aksi</th>
                                     </tr>
                                 </thead>
-                                <tbody id="tbodyItems">
-                                    <!-- Baris item akan dimasukkan di sini oleh JS -->
-                                </tbody>
+                                <tbody id="tbodyItems"></tbody>
                             </table>
                         </div>
 
-                        <!-- Tombol Tambah Baris Khusus Mobile (Mudah dijangkau di bawah item) -->
+                        {{-- Tombol Tambah Baris Khusus Mobile --}}
                         <div class="d-md-none text-center mb-3">
-                            <button type="button" class="btn btn-outline-primary w-100 py-2 fw-semibold"
-                                id="btnTambahBarisBawah">
-                                <i class="bi bi-plus-circle me-1"></i> + Tambah Baris Alat
+                            <button type="button" class="btn w-100 py-2 fw-semibold" id="btnTambahBarisBawah">
+                                <i class="bi bi-plus-circle me-1"></i>Tambah Baris Alat
                             </button>
                         </div>
 
-                        <div class="alert alert-light-primary color-primary mb-3">
-                            <div class="d-flex align-items-center">
-                                <i class="bi bi-info-circle-fill fs-4 me-2"></i>
-                                <div>
-                                    <strong>Ketentuan & Batasan Peminjaman Alat:</strong>
-                                    <ul class="mb-0 ps-3">
-                                        <li>Maksimal <strong>{{ $maxItems }} item</strong> alat per formulir pengajuan.
-                                        </li>
-                                        <li>Durasi peminjaman maksimal <strong>{{ $maxLoanDays }} hari</strong> kalender.
-                                        </li>
-                                        <li>Durasi khusus peminjaman di luar keperluan praktikum maksimal 1x24
-                                            jam</li>
-                                        <li>Setiap mahasiswa dapat memiliki maksimal <strong>{{ $maxActiveLoans }}
-                                                peminjaman aktif</strong> secara bersamaan.</li>
-                                        <li>Alat yang dipilih dari <strong>Inventaris</strong> memiliki jumlah <strong>1
-                                                unit per NUP</strong> (terkunci otomatis), dan satuannya mengikuti data
-                                            inventaris.</li>
-                                        @if ($allowManual)
-                                            <li>Gunakan <strong>Input Manual</strong> jika alat belum tercatat di
-                                                inventaris. Pada mode ini, Anda dapat menginputkan jumlah dan satuan secara
-                                                bebas.</li>
-                                        @else
-                                            <li>Opsi <strong>Input Manual</strong> saat ini <span
-                                                    class="text-danger fw-bold">dinonaktifkan</span> oleh Administrator.
-                                                Anda hanya dapat memilih alat dari daftar inventaris laboratorium.</li>
-                                        @endif
-                                        <li>Peminjaman alat memerlukan persetujuan langsung dari <strong>PLP</strong>
-                                            penanggung jawab ruangan tersebut.</li>
-                                    </ul>
-                                </div>
+                        {{-- Compact Rule Chips + Collapsible Details --}}
+                        <div class="loan-rules-box mt-2">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <i class="bi bi-shield-check text-primary"></i>
+                                <span class="fw-bold small">Ringkasan Ketentuan Peminjaman Alat</span>
                             </div>
+                            <div class="loan-rule-chips mb-2">
+                                <span class="loan-rule-chip"><i class="bi bi-box2 text-primary"></i>Maks. {{ $maxItems }} Item / Form</span>
+                                <span class="loan-rule-chip"><i class="bi bi-calendar-range text-primary"></i>Maks. {{ $maxLoanDays }} Hari Kalender</span>
+                                <span class="loan-rule-chip"><i class="bi bi-layers text-success"></i>Maks. {{ $maxActiveLoans }} Pinjaman Aktif</span>
+                                <span class="loan-rule-chip"><i class="bi bi-tag text-info"></i>1 Unit / NUP (Inventaris)</span>
+                                <span class="loan-rule-chip">
+                                    <i class="bi {{ $allowManual ? 'bi-pencil-square text-warning' : 'bi-lock-fill text-danger' }}"></i>
+                                    Input Manual: {{ $allowManual ? 'Aktif' : 'Nonaktif' }}
+                                </span>
+                            </div>
+                            <details class="loan-rules-details">
+                                <summary>
+                                    <span>Lihat rincian ketentuan lengkap</span>
+                                    <i class="bi bi-chevron-down loan-rules-chevron"></i>
+                                </summary>
+                                <ul class="small text-muted mb-0 mt-2 ps-3">
+                                    <li>Maksimal <strong>{{ $maxItems }} item</strong> alat per formulir pengajuan dan durasi peminjaman maksimal <strong>{{ $maxLoanDays }} hari</strong> kalender.</li>
+                                    <li>Durasi khusus peminjaman di luar keperluan praktikum maksimal 1x24 jam.</li>
+                                    <li>Setiap mahasiswa dapat memiliki maksimal <strong>{{ $maxActiveLoans }} peminjaman aktif</strong> secara bersamaan.</li>
+                                    <li>Alat yang dipilih dari <strong>Inventaris</strong> memiliki jumlah <strong>1 unit per NUP</strong> (terkunci otomatis) dengan satuan mengikuti data inventaris.</li>
+                                    @if ($allowManual)
+                                        <li>Gunakan <strong>Input Manual</strong> jika alat belum tercatat di inventaris agar Anda dapat mengisi nama, jumlah, dan satuan secara bebas.</li>
+                                    @else
+                                        <li>Opsi <strong>Input Manual</strong> saat ini dinonaktifkan oleh Administrator; Anda hanya dapat memilih alat dari daftar inventaris lab.</li>
+                                    @endif
+                                    <li>Peminjaman alat memerlukan persetujuan langsung dari <strong>PLP</strong> penanggung jawab ruangan tersebut.</li>
+                                </ul>
+                            </details>
                         </div>
+                    </div>
 
-                        <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 pt-2 border-top">
-                            <button type="button" class="btn btn-secondary w-100 w-sm-auto" data-bs-dismiss="modal">
-                                <i class="bi bi-x-circle me-1"></i> Batal / Tutup
-                            </button>
-                            <button type="submit" class="btn btn-success w-100 w-sm-auto" id="btnSubmitPeminjaman">
-                                <i class="bi bi-send me-1"></i> Kirim Pengajuan ke PLP
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+                    <div class="modal-footer justify-content-between">
+                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" data-bs-dismiss="modal">
+                            <i class="bi bi-x-circle me-1"></i>Batal
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold" id="btnSubmitPeminjaman">
+                            <i class="bi bi-send me-1"></i>Kirim Pengajuan ke PLP
+                        </button>
+                    </div>
+            </form>
         </div>
     </div>
 
-    <!-- Modal Detail Peminjaman Alat -->
-    <div class="modal fade" id="detailModal" tabindex="-1" role="dialog" aria-labelledby="detailModalLabel"
-        aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
+    {{-- Modal Detail Peminjaman Alat --}}
+    <div class="modal fade loan-modal" id="detailModal" tabindex="-1" aria-labelledby="detailModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
-                <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title text-white" id="detailModalLabel">
-                        <i class="bi bi-info-circle"></i> Detail Peminjaman Alat
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                        aria-label="Close"></button>
+                <div class="modal-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="loan-heading-icon icon-bg-purple">
+                            <i class="bi bi-info-circle-fill"></i>
+                        </span>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0" id="detailModalLabel" style="font-size: 1rem;">Detail Peminjaman Alat</h5>
+                            <small class="text-muted d-none d-sm-block">Ringkasan transaksi, daftar unit alat, dan riwayat verifikasi PLP.</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
-                <div class="modal-body">
-                    <table class="table table-bordered mb-3">
-                        <tr>
-                            <th style="width: 30%;">Kode Peminjaman</th>
-                            <td id="dKode" class="fw-bold"></td>
-                        </tr>
-                        <tr>
-                            <th>Nama Peminjam</th>
-                            <td id="dNamaMahasiswa"></td>
-                        </tr>
-                        <tr>
-                            <th>NRP / Prodi</th>
-                            <td id="dNrpProdi"></td>
-                        </tr>
-                        <tr>
-                            <th>Laboratorium / Ruang</th>
-                            <td id="dLab"></td>
-                        </tr>
-                        <tr>
-                            <th>Keperluan</th>
-                            <td id="dKeperluan"></td>
-                        </tr>
-                        <tr>
-                            <th>Waktu Pinjam</th>
-                            <td id="dWaktuPinjam"></td>
-                        </tr>
-                        <tr>
-                            <th>Rencana Kembali</th>
-                            <td id="dRencanaKembali"></td>
-                        </tr>
-                        <tr>
-                            <th>Status Peminjaman</th>
-                            <td id="dStatus"></td>
-                        </tr>
-                        <tr>
-                            <th>PLP Penyetuju</th>
-                            <td id="dPlp"></td>
-                        </tr>
-                        <tr id="rowWaktuDisetujui" style="display:none;">
-                            <th>Waktu Disetujui PLP</th>
-                            <td id="dWaktuDisetujui"></td>
-                        </tr>
-                        <tr id="rowCatatanTolak" style="display:none;">
-                            <th class="text-danger">Catatan Penolakan</th>
-                            <td id="dCatatanTolak" class="text-danger fw-bold"></td>
-                        </tr>
-                        <tr id="rowAlasanBatal" style="display:none;">
-                            <th class="text-secondary">Alasan Pembatalan</th>
-                            <td id="dAlasanBatal" class="text-secondary"></td>
-                        </tr>
-                        <tr id="rowWaktuKembali" style="display:none;">
-                            <th>Waktu Pengembalian</th>
-                            <td id="dWaktuKembali"></td>
-                        </tr>
-                    </table>
 
-                    <h6 class="fw-bold"><i class="bi bi-list-check"></i> Daftar Alat yang Dipinjam:</h6>
+                <div class="modal-body px-3 px-sm-4 py-3">
+                    <div class="loan-detail-grid mb-3">
+                        <div class="loan-detail-cell">
+                            <div class="loan-detail-key">Kode Peminjaman</div>
+                            <div class="loan-detail-val" id="dKode">-</div>
+                        </div>
+                        <div class="loan-detail-cell">
+                            <div class="loan-detail-key">Status Peminjaman</div>
+                            <div class="loan-detail-val mt-1" id="dStatus">-</div>
+                        </div>
+                        <div class="loan-detail-cell">
+                            <div class="loan-detail-key">Nama Peminjam</div>
+                            <div class="loan-detail-val" id="dNamaMahasiswa">-</div>
+                            <small class="text-muted" id="dNrpProdi">-</small>
+                        </div>
+                        <div class="loan-detail-cell">
+                            <div class="loan-detail-key">Laboratorium / Ruang</div>
+                            <div class="loan-detail-val" id="dLab">-</div>
+                        </div>
+                        <div class="loan-detail-cell">
+                            <div class="loan-detail-key">Waktu Pinjam</div>
+                            <div class="loan-detail-val" id="dWaktuPinjam">-</div>
+                        </div>
+                        <div class="loan-detail-cell">
+                            <div class="loan-detail-key">Rencana Kembali</div>
+                            <div class="loan-detail-val" id="dRencanaKembali">-</div>
+                        </div>
+                        <div class="loan-detail-cell is-full">
+                            <div class="loan-detail-key">Keperluan</div>
+                            <div class="loan-detail-val" id="dKeperluan">-</div>
+                        </div>
+                        <div class="loan-detail-cell is-full">
+                            <div class="loan-detail-key">PLP Penanggung Jawab</div>
+                            <div class="loan-detail-val" id="dPlp">-</div>
+                            <small class="text-muted d-none mt-1" id="rowWaktuDisetujui">Disetujui pada: <span id="dWaktuDisetujui">-</span></small>
+                        </div>
+                    </div>
+
+                    <div id="rowCatatanTolak" class="alert alert-danger d-none mb-3 rounded-3 py-2 px-3 small">
+                        <div class="fw-bold mb-1"><i class="bi bi-x-circle-fill me-1"></i>Catatan Penolakan</div>
+                        <div id="dCatatanTolak">-</div>
+                    </div>
+
+                    <div id="rowAlasanBatal" class="alert alert-secondary d-none mb-3 rounded-3 py-2 px-3 small">
+                        <div class="fw-bold mb-1"><i class="bi bi-slash-circle me-1"></i>Alasan Pembatalan</div>
+                        <div id="dAlasanBatal">-</div>
+                    </div>
+
+                    <div id="rowWaktuKembali" class="alert alert-success d-none mb-3 rounded-3 py-2 px-3 small">
+                        <div class="fw-bold mb-1"><i class="bi bi-patch-check-fill me-1"></i>Waktu Pengembalian</div>
+                        <div id="dWaktuKembali">-</div>
+                    </div>
+
+                    <h6 class="fw-bold small mb-2"><i class="bi bi-list-check me-1 text-primary"></i>Daftar Alat yang Dipinjam</h6>
                     <div class="table-responsive">
-                        <table class="table table-bordered table-striped table-sm">
+                        <table id="detailItemsTable" class="table table-bordered table-sm align-middle loan-table loan-mobile-cards mb-0">
                             <thead class="table-light text-center">
                                 <tr>
                                     <th>No</th>
@@ -440,19 +436,21 @@
                                     <th>Jumlah</th>
                                     <th>Satuan</th>
                                     <th>Keterangan</th>
-                                    <th>Status Sumber</th>
+                                    <th>Sumber</th>
                                 </tr>
                             </thead>
                             <tbody id="detailItemsBody"></tbody>
                         </table>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <a href="#" id="btnCetakModal" target="_blank" class="btn btn-primary"
-                        style="display: none;">
-                        <i class="bi bi-printer"></i> Cetak PDF
-                    </a>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+
+                <div class="modal-footer justify-content-between">
+                    <div>
+                        <a href="#" id="btnCetakModal" target="_blank" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold" style="display: none;">
+                            <i class="bi bi-printer me-1"></i>Cetak Surat PDF
+                        </a>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
         </div>
@@ -461,14 +459,19 @@
 
 @section('scripts')
     <script>
-        // Konfigurasi batasan dari Pengaturan Sistem
         const maxItemsSetting = {{ (int) $maxItems }};
         const maxLoanDaysSetting = {{ (int) $maxLoanDays }};
+        const maxActiveLoansSetting = {{ (int) $maxActiveLoans }};
+        const activeLoansCountSetting = {{ (int) $activeLoansVal }};
         const allowManualSetting = {{ $allowManual ? 'true' : 'false' }};
+        const hasApprovedTtdAlat = {{ $hasApprovedTtd ? 'true' : 'false' }};
+        const sigStatusAlat = @json($sigStatus);
+        const hasSigFileAlat = {{ $hasSigFile ? 'true' : 'false' }};
+        const profileTtdUrlAlat = @json(route('profile.index') . '#ttd');
 
-        // Cache alat inventaris untuk ruangan yang sedang dipilih
         let currentLabItems = [];
         let rowIndex = 0;
+        let activeAlatStatusGroup = '';
 
         function escapeHtml(str) {
             return String(str ?? '')
@@ -479,40 +482,121 @@
                 .replace(/'/g, '&#039;');
         }
 
-        // Fungsi membuat elemen option untuk dropdown inventaris (per setiap NUP)
-        function buildInventarisOptionsHtml() {
+        function toLocalInputValue(dateObj) {
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+        }
+
+        function refreshAlatDateConstraints() {
+            const now = new Date();
+            const minNow = toLocalInputValue(now);
+            $('#waktu_pinjam').attr('min', minNow);
+            const startVal = $('#waktu_pinjam').val();
+            $('#rencana_kembali').attr('min', startVal || minNow);
+        }
+
+        function updateAlatDurationBadge() {
+            const $badge = $('#alatDurationBadge');
+            const startVal = $('#waktu_pinjam').val();
+            const endVal = $('#rencana_kembali').val();
+
+            if (!startVal || !endVal) {
+                $badge.attr('class', 'loan-duration-pill')
+                    .html('<i class="bi bi-clock"></i> Pilih waktu pinjam dan rencana kembali untuk melihat durasi');
+                return;
+            }
+
+            const start = new Date(startVal);
+            const end = new Date(endVal);
+            const diffMs = end - start;
+
+            if (isNaN(diffMs) || diffMs <= 0) {
+                $badge.attr('class', 'loan-duration-pill is-invalid')
+                    .html('<i class="bi bi-exclamation-octagon"></i> Rencana kembali harus setelah waktu pinjam');
+                return;
+            }
+
+            const totalMinutes = Math.round(diffMs / 60000);
+            const days = Math.floor(totalMinutes / (60 * 24));
+            const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+            const mins = totalMinutes % 60;
+
+            const parts = [];
+            if (days > 0) parts.push(`${days} hari`);
+            if (hours > 0) parts.push(`${hours} jam`);
+            if (days === 0 && mins > 0) parts.push(`${mins} menit`);
+            const durationLabel = parts.join(' ') || '0 menit';
+
+            const diffDays = diffMs / (1000 * 60 * 60 * 24);
+            if (diffDays > maxLoanDaysSetting) {
+                $badge.attr('class', 'loan-duration-pill is-invalid')
+                    .html(`<i class="bi bi-x-circle"></i> Durasi: ${durationLabel} (melebihi batas maksimal ${maxLoanDaysSetting} hari)`);
+            } else {
+                $badge.attr('class', 'loan-duration-pill is-valid')
+                    .html(`<i class="bi bi-check-circle"></i> Durasi: ${durationLabel} · Sesuai batas maksimal ${maxLoanDaysSetting} hari`);
+            }
+        }
+
+        function updateAlatItemCounter() {
+            const count = $('#tbodyItems tr.alat-item-row').length;
+            const $counter = $('#alatItemCounterBadge');
+            $counter.text(`${count} / ${maxItemsSetting} item`);
+            $counter.toggleClass('is-warning', count >= maxItemsSetting)
+                .toggleClass('is-primary', count < maxItemsSetting);
+        }
+
+        function buildInventarisOptionsHtml(searchQuery = '', preservedValue = '') {
             const labId = $('#lab_id').val();
             if (!labId) {
                 return '<option value="">-- Pilih Ruangan / Lab Terlebih Dahulu --</option>';
             }
 
             if (currentLabItems.length === 0) {
-                return '<option value="">-- Tidak ada alat inventaris yang bisa dipinjam di ruangan ini (Gunakan Input Manual) --</option>';
+                return '<option value="">-- Tidak ada alat inventaris di ruangan ini (Gunakan Input Manual) --</option>';
+            }
+
+            const needle = String(searchQuery || '').trim().toLowerCase();
+            const filtered = currentLabItems.filter(item => {
+                if (preservedValue && item.unique_id === preservedValue) {
+                    return true;
+                }
+                if (!needle) {
+                    return true;
+                }
+                const haystack = `${item.nama_barang || ''} ${item.nup || ''} ${item.spesifikasi_merk_tipe || ''}`.toLowerCase();
+                return haystack.includes(needle);
+            });
+
+            if (filtered.length === 0) {
+                return '<option value="">-- Tidak ada alat yang cocok dengan pencarian --</option>';
             }
 
             let html = '<option value="">-- Pilih Alat & NUP dari Inventaris --</option>';
-            currentLabItems.forEach(item => {
+            filtered.forEach(item => {
                 const nupStr = (item.nup && item.nup !== '-') ? ` (NUP: ${escapeHtml(item.nup)})` : '';
                 const spekStr = item.spesifikasi_merk_tipe ? ` [${escapeHtml(item.spesifikasi_merk_tipe)}]` : '';
                 const statusStr = item.is_dipinjam ? ' - [Sedang Dipinjam]' : '';
                 const disabledAttr = item.is_dipinjam ? 'disabled' : '';
+                const selectedAttr = (preservedValue && item.unique_id === preservedValue) ? 'selected' : '';
 
-                html += `<option value="${escapeHtml(item.unique_id)}" data-id="${escapeHtml(item.inventaris_ruangan_id)}" data-nup="${escapeHtml(item.nup)}" data-satuan="${escapeHtml(item.satuan || 'Unit')}" data-spek="${escapeHtml(item.spesifikasi_merk_tipe || '')}" ${disabledAttr}>
+                html += `<option value="${escapeHtml(item.unique_id)}" data-id="${escapeHtml(item.inventaris_ruangan_id)}" data-nup="${escapeHtml(item.nup)}" data-satuan="${escapeHtml(item.satuan || 'Unit')}" data-spek="${escapeHtml(item.spesifikasi_merk_tipe || '')}" ${disabledAttr} ${selectedAttr}>
                     ${escapeHtml(item.nama_barang)}${nupStr}${spekStr}${statusStr}
                 </option>`;
             });
             return html;
         }
 
-        // Fungsi memperbarui seluruh dropdown inventaris yang ada di tabel
-        function updateAllInventarisSelects() {
-            const optionsHtml = buildInventarisOptionsHtml();
+        function updateAllInventarisSelects(preserveSelection = false) {
+            const query = $('#filterInventarisInput').val() || '';
             $('.select-inventaris').each(function() {
                 const index = $(this).data('index');
-                $(this).html(optionsHtml);
-                $(`#nup_${index}`).val('');
-                $(`#satuan_${index}`).val('Unit');
-                $(`#jumlah_${index}`).val(1);
+                const currentVal = preserveSelection ? ($(this).val() || '') : '';
+                $(this).html(buildInventarisOptionsHtml(query, currentVal));
+                if (!preserveSelection) {
+                    $(`#nup_${index}`).val('');
+                    $(`#satuan_${index}`).val('Unit');
+                    $(`#jumlah_${index}`).val(1);
+                }
             });
         }
 
@@ -520,9 +604,9 @@
             $('#tbodyItems tr.alat-item-row').each(function(idx) {
                 $(this).find('.alat-number-badge').html('<i class="bi bi-tools me-1"></i>Alat #' + (idx + 1));
             });
+            updateAlatItemCounter();
         }
 
-        // Fungsi menambah baris alat ke form pengajuan
         function addAlatRow() {
             if ($('#tbodyItems tr.alat-item-row').length >= maxItemsSetting) {
                 Swal.fire({
@@ -534,25 +618,24 @@
             }
 
             const index = rowIndex++;
-            const optionsHtml = buildInventarisOptionsHtml();
+            const query = $('#filterInventarisInput').val() || '';
+            const optionsHtml = buildInventarisOptionsHtml(query);
 
-            const sumberOptions = allowManualSetting ?
-                '<option value="0">Dari Inventaris</option><option value="1">Input Manual</option>' :
-                '<option value="0">Dari Inventaris</option>';
+            const sumberOptions = allowManualSetting
+                ? '<option value="0">Dari Inventaris</option><option value="1">Input Manual</option>'
+                : '<option value="0">Dari Inventaris</option>';
 
             const rowHtml = `
                 <tr id="itemRow_${index}" class="alat-item-row">
-                    <!-- Mobile Card Header (Hanya tampil di layar Mobile < 768px) -->
                     <td class="alat-col-header d-md-none p-0 border-0 mb-2">
-                        <div class="d-flex justify-content-between align-items-center alat-card-header p-2 rounded">
-                            <span class="badge bg-primary alat-number-badge"><i class="bi bi-tools me-1"></i>Alat</span>
-                            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-row py-0 px-2" data-index="${index}">
+                        <div class="d-flex justify-content-between align-items-center alat-card-header p-2 rounded-3">
+                            <span class="badge bg-primary rounded-pill alat-number-badge"><i class="bi bi-tools me-1"></i>Alat</span>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-row py-0 px-2 rounded-3" data-index="${index}">
                                 <i class="bi bi-trash me-1"></i>Hapus
                             </button>
                         </div>
                     </td>
 
-                    <!-- Sumber Alat -->
                     <td class="alat-col-sumber">
                         <label class="d-md-none form-label small fw-bold alat-card-label mb-1">Sumber Alat:</label>
                         <select name="items[${index}][is_manual]" class="form-select form-select-sm select-sumber" data-index="${index}">
@@ -560,7 +643,6 @@
                         </select>
                     </td>
 
-                    <!-- Nama Alat / Pilihan Inventaris -->
                     <td class="alat-col-nama">
                         <label class="d-md-none form-label small fw-bold alat-card-label mb-1">Nama Alat / Inventaris:</label>
                         <div class="box-inventaris" id="boxInventaris_${index}">
@@ -577,27 +659,23 @@
                         </div>
                     </td>
 
-                    <!-- Jumlah -->
                     <td class="alat-col-jumlah">
                         <label class="d-md-none form-label small fw-bold alat-card-label mb-1">Jumlah:</label>
-                        <input type="number" name="items[${index}][jumlah]" class="form-control form-control-sm text-center input-jumlah bg-light alat-input-readonly" id="jumlah_${index}" value="1" min="1" readonly required title="Jumlah terkunci 1 per NUP untuk alat inventaris">
+                        <input type="number" name="items[${index}][jumlah]" class="form-control form-control-sm text-center input-jumlah alat-input-readonly" id="jumlah_${index}" value="1" min="1" readonly required title="Jumlah terkunci 1 per NUP untuk alat inventaris">
                     </td>
 
-                    <!-- Satuan -->
                     <td class="alat-col-satuan">
                         <label class="d-md-none form-label small fw-bold alat-card-label mb-1">Satuan:</label>
-                        <input type="text" name="items[${index}][satuan]" class="form-control form-control-sm input-satuan bg-light alat-input-readonly" id="satuan_${index}" value="Unit" placeholder="Unit/Pcs" readonly title="Satuan otomatis mengikuti master inventaris">
+                        <input type="text" name="items[${index}][satuan]" class="form-control form-control-sm input-satuan alat-input-readonly" id="satuan_${index}" value="Unit" placeholder="Unit/Pcs" readonly title="Satuan otomatis mengikuti master inventaris">
                     </td>
 
-                    <!-- Keterangan / Spesifikasi -->
                     <td class="alat-col-keterangan">
                         <label class="d-md-none form-label small fw-bold alat-card-label mb-1">Keterangan / Spesifikasi:</label>
-                        <input type="text" name="items[${index}][keterangan]" class="form-control form-control-sm input-keterangan" id="keterangan_${index}" placeholder="Catatan/spek tambahan (opsional)...">
+                        <input type="text" name="items[${index}][keterangan]" class="form-control form-control-sm input-keterangan" id="keterangan_${index}" placeholder="Catatan/spek (opsional)...">
                     </td>
 
-                    <!-- Tombol Hapus Desktop (Hanya tampil di Desktop >= 768px) -->
                     <td class="alat-col-aksi text-center d-none d-md-table-cell">
-                        <button type="button" class="btn btn-sm btn-outline-danger btn-remove-row" data-index="${index}" title="Hapus Baris">
+                        <button type="button" class="btn btn-sm btn-outline-danger btn-remove-row rounded-3" data-index="${index}" title="Hapus Baris">
                             <i class="bi bi-trash"></i>
                         </button>
                     </td>
@@ -609,25 +687,31 @@
         }
 
         $(document).ready(function() {
-            // Sinkronisasi class body dengan tema aktif
-            const currentTheme = document.documentElement.getAttribute('data-bs-theme') || localStorage.getItem(
-                'theme') || 'light';
-            if (currentTheme === 'light') {
-                $('body').removeClass('dark theme-dark').addClass('light');
-            } else {
-                $('body').removeClass('light theme-light').addClass('dark');
-            }
-
-            // Inisialisasi DataTable
             const table = $('#peminjamanAlatTable').DataTable({
                 processing: true,
                 serverSide: true,
-                ajax: "{{ route('peminjaman-alat.index') }}",
-                columns: [{
+                pagingType: 'simple',
+                ajax: {
+                    url: "{{ route('peminjaman-alat.index') }}",
+                    data: function(d) {
+                        d.status_group = activeAlatStatusGroup;
+                    }
+                },
+                createdRow: function(row) {
+                    const labels = ['No', 'Kode', 'Lab / Ruang', 'Daftar Alat', 'Keperluan', 'Waktu Pinjam', 'Rencana Kembali', 'Status', 'Aksi'];
+                    $('td', row).each(function(idx) {
+                        if (labels[idx]) {
+                            $(this).attr('data-label', labels[idx]);
+                        }
+                    });
+                },
+                columns: [
+                    {
                         data: 'DT_RowIndex',
                         name: 'DT_RowIndex',
                         orderable: false,
-                        searchable: false
+                        searchable: false,
+                        className: 'd-none d-md-table-cell'
                     },
                     {
                         data: 'kode_peminjaman',
@@ -640,73 +724,147 @@
                     {
                         data: 'daftar_alat',
                         name: 'daftar_alat',
-                        orderable: false
+                        orderable: false,
+                        className: 'loan-col-list'
                     },
                     {
                         data: 'keperluan',
-                        name: 'keperluan'
+                        name: 'keperluan',
+                        className: 'loan-col-list'
                     },
                     {
                         data: 'waktu_pinjam',
-                        name: 'waktu_pinjam'
+                        name: 'waktu_pinjam',
+                        className: 'text-nowrap'
                     },
                     {
                         data: 'rencana_kembali',
-                        name: 'rencana_kembali'
+                        name: 'rencana_kembali',
+                        className: 'text-nowrap'
                     },
                     {
                         data: 'status',
-                        name: 'status'
+                        name: 'status',
+                        className: 'text-center text-nowrap'
                     },
                     {
                         data: 'action',
                         name: 'action',
                         orderable: false,
                         searchable: false,
-                        class: 'text-nowrap'
-                    },
+                        className: 'text-nowrap loan-col-action'
+                    }
                 ]
             });
 
-            // Event saat ruangan / lab dipilih: AJAX refresh alat inventaris
-            $('#lab_id').on('change', function() {
-                const labId = $(this).val();
+            // Status Filter Pills
+            $('#alatFilterPills').on('click', '.loan-filter-pill', function() {
+                $('#alatFilterPills .loan-filter-pill').removeClass('active');
+                $(this).addClass('active');
+                activeAlatStatusGroup = $(this).data('status-group') || '';
+                table.ajax.reload();
+            });
 
-                if (!labId) {
-                    currentLabItems = [];
-                    updateAllInventarisSelects();
+            // Upfront Guardrail saat klik Ajukan Peminjaman Alat
+            $('#btnTambahPeminjaman').on('click', function() {
+                if (!hasApprovedTtdAlat) {
+                    const isPending = sigStatusAlat === 'pending' && hasSigFileAlat;
+                    const isRejected = sigStatusAlat === 'rejected';
+                    Swal.fire({
+                        icon: isRejected ? 'error' : 'warning',
+                        title: isPending ? 'TTD Menunggu Verifikasi Admin' : (isRejected ? 'TTD Ditolak Admin' : 'TTD Digital Diperlukan'),
+                        text: isPending
+                            ? 'Tanda tangan digital Anda masih menunggu verifikasi Admin sebelum dapat meminjam alat laboratorium.'
+                            : 'Unggah tanda tangan digital yang disetujui Admin di halaman Profil terlebih dahulu.',
+                        showCancelButton: true,
+                        confirmButtonText: 'Buka Profil & TTD',
+                        cancelButtonText: 'Tutup',
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            window.location.href = profileTtdUrlAlat;
+                        }
+                    });
                     return;
                 }
 
-                // Indikator loading sementara di select inventaris
+                if (activeLoansCountSetting >= maxActiveLoansSetting) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Batas Pinjaman Aktif Tercapai',
+                        text: `Anda sudah memiliki ${activeLoansCountSetting}/${maxActiveLoansSetting} peminjaman alat yang masih aktif/berjalan. Harap selesaikan pengembalian terlebih dahulu.`,
+                    });
+                    return;
+                }
+
+                if ($('#tbodyItems tr').length === 0) {
+                    addAlatRow();
+                } else {
+                    updateAlatItemCounter();
+                }
+                refreshAlatDateConstraints();
+                updateAlatDurationBadge();
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('addPeminjamanAlatModal')).show();
+            });
+
+            // Saat Ruangan / Lab dipilih
+            $('#lab_id').on('change', function() {
+                const labId = $(this).val();
+                const $opt = $(this).find(':selected');
+
+                if (!labId) {
+                    currentLabItems = [];
+                    $('#alatLabContextBox').addClass('d-none');
+                    updateAllInventarisSelects(false);
+                    return;
+                }
+
+                $('#ctxAlatLokasi').text($opt.data('lokasi') || '-');
+                $('#ctxAlatPlp').text($opt.data('plp') || '-');
+                $('#ctxAlatAvailabilityBadge')
+                    .attr('class', 'loan-badge is-info')
+                    .html('<i class="bi bi-hourglass-split"></i> Memuat inventaris...');
+                $('#alatLabContextBox').removeClass('d-none');
+
                 $('.select-inventaris').html('<option value="">Sedang memuat alat inventaris...</option>');
 
                 $.ajax({
-                    url: "{{ url('peminjaman-alat/get-alat') }}/" + labId,
+                    url: "{{ url('peminjaman-alat/get-alat') }}/" + encodeURIComponent(labId),
                     type: "GET",
                     success: function(items) {
-                        currentLabItems = items;
-                        updateAllInventarisSelects();
+                        currentLabItems = items || [];
+                        const totalUnits = currentLabItems.length;
+                        const borrowedUnits = currentLabItems.filter(i => i.is_dipinjam).length;
+                        const availableUnits = totalUnits - borrowedUnits;
+
+                        $('#ctxAlatAvailabilityBadge')
+                            .attr('class', availableUnits > 0 ? 'loan-badge is-success' : 'loan-badge is-warning')
+                            .html(`<i class="bi bi-box-seam"></i> ${availableUnits} unit tersedia · ${borrowedUnits} dipinjam`);
+
+                        updateAllInventarisSelects(false);
                     },
                     error: function() {
-                        $('.select-inventaris').html(
-                            '<option value="">Gagal memuat alat inventaris</option>');
+                        $('#ctxAlatAvailabilityBadge')
+                            .attr('class', 'loan-badge is-danger')
+                            .html('<i class="bi bi-exclamation-circle"></i> Gagal memuat inventaris');
+                        $('.select-inventaris').html('<option value="">Gagal memuat alat inventaris</option>');
                     }
                 });
             });
 
-            // Tambahkan baris pertama saat modal dibuka jika kosong
-            $('#btnTambahPeminjaman').on('click', function() {
-                if ($('#tbodyItems tr').length === 0) {
-                    addAlatRow();
-                }
+            // Filter Cepat Daftar Inventaris
+            $('#filterInventarisInput').on('input', function() {
+                updateAllInventarisSelects(true);
+            });
+
+            $('#waktu_pinjam, #rencana_kembali').on('change input', function() {
+                refreshAlatDateConstraints();
+                updateAlatDurationBadge();
             });
 
             $('#btnTambahBarisAlat, #btnTambahBarisBawah').on('click', function() {
                 addAlatRow();
             });
 
-            // Hapus baris alat
             $(document).on('click', '.btn-remove-row', function() {
                 if ($('#tbodyItems tr.alat-item-row').length <= 1) {
                     Swal.fire('Info', 'Minimal harus ada satu alat dalam pengajuan.', 'info');
@@ -720,50 +878,40 @@
             $(document).on('change', '.select-sumber', function() {
                 const index = $(this).data('index');
                 const isManual = $(this).val() === '1';
-
                 const inputJumlah = $(`#jumlah_${index}`);
                 const inputSatuan = $(`#satuan_${index}`);
 
                 if (isManual) {
                     $(`#boxInventaris_${index}`).addClass('d-none');
                     $(`#boxManual_${index}`).removeClass('d-none');
-
-                    // Reset pilihan inventaris & NUP
                     $(`#boxInventaris_${index} select`).val('');
                     $(`#nup_${index}`).val('');
 
-                    // Input Manual: Jumlah dan Satuan bisa diedit bebas
-                    inputJumlah.prop('readonly', false).removeClass('bg-light alat-input-readonly').val(1)
-                        .removeAttr('title');
-                    inputSatuan.prop('readonly', false).removeClass('bg-light alat-input-readonly').val(
-                        'Unit').removeAttr('title');
+                    inputJumlah.prop('readonly', false).removeClass('alat-input-readonly').val(1).removeAttr('title');
+                    inputSatuan.prop('readonly', false).removeClass('alat-input-readonly').val('Unit').removeAttr('title');
                 } else {
                     $(`#boxInventaris_${index}`).removeClass('d-none');
                     $(`#boxManual_${index}`).addClass('d-none');
 
-                    // Dari Inventaris: Jumlah terkunci 1 dan Satuan diambil dari inventaris
-                    inputJumlah.prop('readonly', true).addClass('bg-light alat-input-readonly').val(1).attr(
-                        'title', 'Jumlah terkunci 1 per NUP untuk alat inventaris');
-                    inputSatuan.prop('readonly', true).addClass('bg-light alat-input-readonly').attr(
-                        'title', 'Satuan otomatis mengikuti master inventaris');
+                    inputJumlah.prop('readonly', true).addClass('alat-input-readonly').val(1)
+                        .attr('title', 'Jumlah terkunci 1 per NUP untuk alat inventaris');
+                    inputSatuan.prop('readonly', true).addClass('alat-input-readonly')
+                        .attr('title', 'Satuan otomatis mengikuti master inventaris');
 
                     const selected = $(`#boxInventaris_${index} select`).find(':selected');
                     const satuan = selected.data('satuan');
                     const nup = selected.data('nup');
-                    if (satuan) {
-                        inputSatuan.val(satuan);
-                    }
+                    inputSatuan.val(satuan || 'Unit');
                     $(`#nup_${index}`).val(nup && nup !== '-' ? nup : '');
                 }
             });
 
-            // Saat memilih alat inventaris, isi satuan secara otomatis & pertahankan jumlah 1
+            // Saat memilih alat inventaris
             $(document).on('change', '.select-inventaris', function() {
                 const index = $(this).data('index');
                 const selected = $(this).find(':selected');
                 const val = $(this).val();
 
-                // Cek duplikasi NUP pada baris lain
                 if (val) {
                     let duplicate = false;
                     $('.select-inventaris').not(this).each(function() {
@@ -789,17 +937,9 @@
                 const satuan = selected.data('satuan');
                 const spek = selected.data('spek');
 
-                // Simpan NUP individual yang dipilih ke hidden input
                 $(`#nup_${index}`).val(nup && nup !== '-' ? nup : '');
-
-                if (satuan) {
-                    $(`#satuan_${index}`).val(satuan);
-                } else {
-                    $(`#satuan_${index}`).val('Unit');
-                }
-
-                // Pastikan jumlah tetap 1 dan readonly
-                $(`#jumlah_${index}`).val(1).prop('readonly', true).addClass('bg-light');
+                $(`#satuan_${index}`).val(satuan || 'Unit');
+                $(`#jumlah_${index}`).val(1).prop('readonly', true).addClass('alat-input-readonly');
 
                 if (spek) {
                     $(`#keterangan_${index}`).attr('placeholder', spek);
@@ -811,12 +951,19 @@
                 e.preventDefault();
                 $('.error-text').text('');
 
-                // Validasi durasi pinjam di sisi klien
                 const waktuPinjam = $('#waktu_pinjam').val();
                 const rencanaKembali = $('#rencana_kembali').val();
                 if (waktuPinjam && rencanaKembali) {
                     const start = new Date(waktuPinjam);
                     const end = new Date(rencanaKembali);
+                    if (end <= start) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Rentang Waktu Tidak Valid',
+                            text: 'Rencana waktu pengembalian harus lebih akhir daripada waktu mulai pinjam.',
+                        });
+                        return;
+                    }
                     const diffDays = (end - start) / (1000 * 60 * 60 * 24);
                     if (diffDays > maxLoanDaysSetting) {
                         Swal.fire({
@@ -830,20 +977,23 @@
 
                 const formData = $(this).serialize();
                 const submitBtn = $('#btnSubmitPeminjaman');
-                submitBtn.prop('disabled', true).html('<i class="bi bi-hourglass-split"></i> Menyimpan...');
+                submitBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...');
 
                 $.ajax({
                     url: "{{ route('peminjaman-alat.store') }}",
                     type: "POST",
                     data: formData,
                     success: function(res) {
-                        submitBtn.prop('disabled', false).html(
-                            '<i class="bi bi-send"></i> Kirim Pengajuan ke PLP');
-                        $('#addPeminjamanAlatModal').modal('hide');
+                        submitBtn.prop('disabled', false).html('<i class="bi bi-send me-1"></i>Kirim Pengajuan ke PLP');
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('addPeminjamanAlatModal')).hide();
                         $('#addPeminjamanAlatForm')[0].reset();
+                        $('#filterInventarisInput').val('');
+                        $('#alatLabContextBox').addClass('d-none');
                         $('#tbodyItems').empty();
                         currentLabItems = [];
                         rowIndex = 0;
+                        updateAlatItemCounter();
+                        updateAlatDurationBadge();
                         table.ajax.reload(null, false);
 
                         Swal.fire({
@@ -853,26 +1003,20 @@
                         });
                     },
                     error: function(xhr) {
-                        submitBtn.prop('disabled', false).html(
-                            '<i class="bi bi-send"></i> Kirim Pengajuan ke PLP');
+                        submitBtn.prop('disabled', false).html('<i class="bi bi-send me-1"></i>Kirim Pengajuan ke PLP');
                         const res = xhr.responseJSON;
 
                         if (xhr.status === 422) {
-                            if (res.errors) {
-                                if (res.errors.lab_id) $('#labIdError').text(res.errors.lab_id[
-                                    0]);
-                                if (res.errors.keperluan) $('#keperluanError').text(res.errors
-                                    .keperluan[0]);
-                                if (res.errors.waktu_pinjam) $('#waktuPinjamError').text(res
-                                    .errors.waktu_pinjam[0]);
-                                if (res.errors.rencana_kembali) $('#rencanaKembaliError').text(
-                                    res.errors.rencana_kembali[0]);
+                            if (res && res.errors) {
+                                if (res.errors.lab_id) $('#labIdError').text(res.errors.lab_id[0]);
+                                if (res.errors.keperluan) $('#keperluanError').text(res.errors.keperluan[0]);
+                                if (res.errors.waktu_pinjam) $('#waktuPinjamError').text(res.errors.waktu_pinjam[0]);
+                                if (res.errors.rencana_kembali) $('#rencanaKembaliError').text(res.errors.rencana_kembali[0]);
                             }
                             Swal.fire({
                                 icon: 'warning',
                                 title: 'Periksa Formulir',
-                                text: res.message ||
-                                    'Harap periksa kembali isian formulir Anda.',
+                                text: res?.message || 'Harap periksa kembali isian formulir Anda.',
                             });
                         } else {
                             Swal.fire({
@@ -885,104 +1029,94 @@
                 });
             });
 
-            // Tampilkan Detail Modal
+            // Detail Modal
             $(document).on('click', '.detailBtn', function() {
                 const id = $(this).data('id');
                 const btn = $(this);
                 btn.prop('disabled', true);
 
                 $.ajax({
-                    url: "{{ url('peminjaman-alat') }}/" + id,
+                    url: "{{ url('peminjaman-alat') }}/" + encodeURIComponent(id),
                     type: "GET",
                     success: function(res) {
                         btn.prop('disabled', false);
                         if (!res.success) return;
                         const data = res.data;
 
-                        $('#dKode').text(data.kode_peminjaman);
-                        $('#dNamaMahasiswa').text(data.mahasiswa_nama);
-                        $('#dNrpProdi').text(`${data.mahasiswa_nrp} / ${data.mahasiswa_prodi}`);
-                        $('#dLab').text(data.lab_nama);
-                        $('#dKeperluan').text(data.keperluan);
-                        $('#dWaktuPinjam').text(data.waktu_pinjam);
-                        $('#dRencanaKembali').text(data.rencana_kembali);
-                        $('#dStatus').html(data.status_badge);
-                        $('#dPlp').text(data.plp_nama);
+                        $('#dKode').text(data.kode_peminjaman || '-');
+                        $('#dStatus').html(data.status_badge || '-');
+                        $('#dNamaMahasiswa').text(data.mahasiswa_nama || '-');
+                        $('#dNrpProdi').text(`${data.mahasiswa_nrp || '-'} · ${data.mahasiswa_prodi || '-'}`);
+                        $('#dLab').text(data.lab_nama || '-');
+                        $('#dKeperluan').text(data.keperluan || '-');
+                        $('#dWaktuPinjam').text(data.waktu_pinjam || '-');
+                        $('#dRencanaKembali').text(data.rencana_kembali || '-');
+                        $('#dPlp').text(data.plp_nama || '-');
 
-                        // Waktu Disetujui
                         if (data.tgl_ttd_plp && data.tgl_ttd_plp !== '-') {
-                            $('#rowWaktuDisetujui').show();
                             $('#dWaktuDisetujui').text(data.tgl_ttd_plp);
+                            $('#rowWaktuDisetujui').removeClass('d-none').addClass('d-block');
                         } else {
-                            $('#rowWaktuDisetujui').hide();
+                            $('#rowWaktuDisetujui').addClass('d-none').removeClass('d-block');
                         }
 
-                        // Catatan tolak
-                        if (data.status === 'ditolak' && data.catatan_penolakan !== '-') {
-                            $('#rowCatatanTolak').show();
+                        if (data.status === 'ditolak' && data.catatan_penolakan && data.catatan_penolakan !== '-') {
                             $('#dCatatanTolak').text(data.catatan_penolakan);
+                            $('#rowCatatanTolak').removeClass('d-none');
                         } else {
-                            $('#rowCatatanTolak').hide();
+                            $('#rowCatatanTolak').addClass('d-none');
                         }
 
-                        // Alasan Batal
-                        if (data.status === 'dibatalkan' && data.alasan_batal !== '-') {
-                            $('#rowAlasanBatal').show();
+                        if (data.status === 'dibatalkan' && data.alasan_batal && data.alasan_batal !== '-') {
                             $('#dAlasanBatal').text(data.alasan_batal);
+                            $('#rowAlasanBatal').removeClass('d-none');
                         } else {
-                            $('#rowAlasanBatal').hide();
+                            $('#rowAlasanBatal').addClass('d-none');
                         }
 
-                        // Waktu Kembali
                         if (data.waktu_kembali && data.waktu_kembali !== '-') {
-                            $('#rowWaktuKembali').show();
-                            $('#dWaktuKembali').text(
-                                `${data.waktu_kembali} (${data.kondisi_kembali_catatan})`);
+                            $('#dWaktuKembali').text(`${data.waktu_kembali} (${data.kondisi_kembali_catatan || '-'})`);
+                            $('#rowWaktuKembali').removeClass('d-none');
                         } else {
-                            $('#rowWaktuKembali').hide();
+                            $('#rowWaktuKembali').addClass('d-none');
                         }
 
-                        // Render items
                         let itemsHtml = '';
                         data.items.forEach((item, idx) => {
-                            const badgeSumber = item.is_manual ?
-                                '<span class="badge bg-warning text-dark"><i class="bi bi-pencil-square"></i> Input Manual</span>' :
-                                '<span class="badge bg-success"><i class="bi bi-box-seam"></i> Inventaris DIR</span>';
+                            const badgeSumber = item.is_manual
+                                ? '<span class="loan-badge is-warning"><i class="bi bi-pencil-square"></i> Manual</span>'
+                                : '<span class="loan-badge is-success"><i class="bi bi-box-seam"></i> Inventaris DIR</span>';
                             const spekText = item.keterangan !== '-' ? item.keterangan : (item.spesifikasi !== '-' ? item.spesifikasi : '-');
 
                             itemsHtml += `
                                 <tr>
-                                    <td class="text-center">${idx + 1}</td>
-                                    <td class="fw-bold">${escapeHtml(item.nama_alat)}</td>
-                                    <td>${escapeHtml(item.kode_barang)} / ${escapeHtml(item.nup)}</td>
-                                    <td>${escapeHtml(item.lokasi_lab)}</td>
-                                    <td class="text-center">${Number(item.jumlah) || 0}</td>
-                                    <td>${escapeHtml(item.satuan)}</td>
-                                    <td><small>${escapeHtml(spekText)}</small></td>
-                                    <td class="text-center">${badgeSumber}</td>
+                                    <td class="text-center d-none d-md-table-cell">${idx + 1}</td>
+                                    <td class="fw-semibold loan-col-list" data-label="Nama Alat">${escapeHtml(item.nama_alat)}</td>
+                                    <td data-label="Kode / NUP">${escapeHtml(item.kode_barang)} / ${escapeHtml(item.nup)}</td>
+                                    <td data-label="Ruang / Lab">${escapeHtml(item.lokasi_lab)}</td>
+                                    <td class="text-center" data-label="Jumlah">${Number(item.jumlah) || 0}</td>
+                                    <td data-label="Satuan">${escapeHtml(item.satuan)}</td>
+                                    <td class="loan-col-list" data-label="Keterangan"><small>${escapeHtml(spekText)}</small></td>
+                                    <td class="text-center" data-label="Sumber">${badgeSumber}</td>
                                 </tr>
                             `;
                         });
                         $('#detailItemsBody').html(itemsHtml);
 
-                        // Tombol cetak
                         if (['disetujui', 'sedang_dipinjam', 'selesai'].includes(data.status)) {
-                            $('#btnCetakModal').attr('href',
-                                "{{ url('peminjaman-alat/cetak') }}/" + encodeURIComponent(data.id)).show();
+                            $('#btnCetakModal').attr('href', "{{ url('peminjaman-alat/cetak') }}/" + encodeURIComponent(data.id)).show();
                         } else {
                             $('#btnCetakModal').hide();
                         }
 
-                        $('#detailModal').modal('show');
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('detailModal')).show();
                     },
                     error: function(xhr) {
                         btn.prop('disabled', false);
                         Swal.fire({
                             icon: 'error',
                             title: 'Gagal Memuat Detail',
-                            text: xhr.responseJSON?.message ||
-                                'Tidak dapat memuat detail peminjaman (Error: ' + xhr
-                                .status + ').'
+                            text: xhr.responseJSON?.message || 'Tidak dapat memuat detail peminjaman (Error: ' + xhr.status + ').'
                         });
                     }
                 });
@@ -993,7 +1127,7 @@
                 const id = $(this).data('id');
 
                 Swal.fire({
-                    title: 'Batalkan Peminjaman?',
+                    title: 'Batalkan Peminjaman Alat?',
                     text: 'Pengajuan peminjaman alat ini akan dibatalkan.',
                     icon: 'warning',
                     input: 'text',
@@ -1001,12 +1135,12 @@
                     showCancelButton: true,
                     confirmButtonColor: '#d33',
                     cancelButtonColor: '#6c757d',
-                    confirmButtonText: 'Ya, Batalkan!',
+                    confirmButtonText: 'Ya, Batalkan',
                     cancelButtonText: 'Tutup'
                 }).then((result) => {
                     if (result.isConfirmed) {
                         $.ajax({
-                            url: "{{ url('peminjaman-alat') }}/" + id + "/cancel",
+                            url: "{{ url('peminjaman-alat') }}/" + encodeURIComponent(id) + "/cancel",
                             type: "PATCH",
                             data: {
                                 _token: "{{ csrf_token() }}",
@@ -1017,8 +1151,7 @@
                                 table.ajax.reload(null, false);
                             },
                             error: function(xhr) {
-                                Swal.fire('Gagal', xhr.responseJSON?.message ||
-                                    'Terjadi kesalahan.', 'error');
+                                Swal.fire('Gagal', xhr.responseJSON?.message || 'Terjadi kesalahan.', 'error');
                             }
                         });
                     }

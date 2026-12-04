@@ -817,7 +817,7 @@
                         <span class="dash-heading-icon icon-bg-amber">
                             <i class="bi bi-lightning-charge-fill"></i>
                         </span>
-                        <span>Aksi Cepat</span>
+                        <span>{{ $is_kalab_dosen ? 'Aksi Cepat — Area Kepala Laboratorium (Kalab)' : 'Aksi Cepat — Area Dosen Pengampu Praktikum' }}</span>
                     </h5>
                 </div>
                 <div class="card-body px-3 px-sm-4 pt-2 pb-3 pb-sm-4">

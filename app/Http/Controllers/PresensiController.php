@@ -18,7 +18,7 @@ class PresensiController extends Controller
         // Get peminjaman yang sudah disetujui untuk mahasiswa yang sedang login
         $peminjamanLabs = PeminjamanLab::where('mahasiswa_id', Auth::id())
             ->where('status', 'disetujui')
-            ->with(['lab', 'presensiHariIni'])
+            ->with(['lab', 'presensiHariIni.satpamMasuk', 'presensiHariIni.satpamKeluar'])
             ->orderBy('waktu_mulai', 'desc')
             ->get();
 
@@ -72,6 +72,18 @@ class PresensiController extends Controller
             return back()->withErrors(['peminjaman_id' => 'Peminjaman lab belum disetujui.']);
         }
 
+        // Pastikan petugas yang dipilih ber-role satpam dan aktif
+        $satpam = User::with('role')->find($request->satpam_id);
+        if (!$satpam || !$satpam->is_active || strtolower((string) ($satpam->role?->slug ?? '')) !== 'satpam') {
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Petugas satpam yang dipilih tidak valid atau sedang tidak aktif.',
+                ], 422);
+            }
+            return back()->withErrors(['satpam_id' => 'Petugas satpam yang dipilih tidak valid atau sedang tidak aktif.']);
+        }
+
         $now = now('Asia/Jakarta'); // pastikan menggunakan zona waktu Indonesia
         $batasMalam = now('Asia/Jakarta')->setTime(21, 0, 0); // 21:00 malam
         $batasMalamKeluar = now('Asia/Jakarta')->setTime(22, 0, 0); // 22:00 malam
@@ -101,6 +113,17 @@ class PresensiController extends Controller
                     ], 400);
                 }
                 return back()->withErrors(['tipe_presensi' => 'Presensi masuk belum bisa dilakukan. Waktu peminjaman dimulai pada ' . $peminjaman->waktu_mulai->format('d/m/Y H:i') . '.']);
+            }
+
+            if ($now->gt($peminjaman->waktu_selesai)) {
+                $msg = 'Waktu peminjaman lab sudah berakhir pada ' . $peminjaman->waktu_selesai->format('d/m/Y H:i') . '.';
+                if ($request->ajax()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => $msg,
+                    ], 400);
+                }
+                return back()->withErrors(['tipe_presensi' => $msg]);
             }
 
             if ($now->gt($batasMalam)) {
@@ -148,14 +171,11 @@ class PresensiController extends Controller
 
             // Update presensi masuk
             $presensiHariIni->update([
-                'satpam_masuk_id' => $request->satpam_id,
+                'satpam_masuk_id' => $satpam->id,
                 'status_presensi' => 'menunggu_konfirmasi_masuk',
             ]);
 
-            $satpam = User::find($request->satpam_id);
-            if ($satpam) {
-                $satpam->notify(new PresensiNotification($peminjaman, 'masuk', $peminjaman->mahasiswa, $presensiHariIni));
-            }
+            $satpam->notify(new PresensiNotification($peminjaman, 'masuk', $peminjaman->mahasiswa, $presensiHariIni));
 
             $message = 'Presensi masuk berhasil diajukan. Menunggu konfirmasi dari satpam.';
         } elseif ($request->tipe_presensi === 'keluar') {
@@ -194,14 +214,11 @@ class PresensiController extends Controller
 
             // Update presensi hari ini untuk presensi keluar
             $presensiHariIni->update([
-                'satpam_keluar_id' => $request->satpam_id,
+                'satpam_keluar_id' => $satpam->id,
                 'status_presensi' => 'menunggu_konfirmasi_keluar',
             ]);
 
-            $satpam = User::find($request->satpam_id);
-            if ($satpam) {
-                $satpam->notify(new PresensiNotification($peminjaman, 'keluar', $peminjaman->mahasiswa, $presensiHariIni));
-            }
+            $satpam->notify(new PresensiNotification($peminjaman, 'keluar', $peminjaman->mahasiswa, $presensiHariIni));
 
             $message = 'Presensi keluar berhasil diajukan. Menunggu konfirmasi dari satpam.';
         }
@@ -303,10 +320,13 @@ class PresensiController extends Controller
                     $message = 'Presensi keluar berhasil dikonfirmasi.';
                 }
             } elseif ($request->action === 'reject') {
-                // Tolak presensi - kembalikan ke status sebelumnya
+                // Tolak presensi - kembalikan ke status sebelumnya agar record harian tidak hilang
                 if ($presensi->status_presensi === 'menunggu_konfirmasi_masuk') {
-                    // Hapus presensi masuk yang ditolak
-                    $presensi->delete();
+                    $presensi->update([
+                        'satpam_masuk_id' => null,
+                        'jam_masuk' => null,
+                        'status_presensi' => 'belum_hadir',
+                    ]);
                     $message = 'Presensi masuk ditolak.';
                 } elseif ($presensi->status_presensi === 'menunggu_konfirmasi_keluar') {
                     // Kembalikan ke status didalam
@@ -372,7 +392,11 @@ class PresensiController extends Controller
 
         // Filter berdasarkan status
         if ($request->filled('status') && $request->status !== 'semua') {
-            $query->where('status_presensi', $request->status);
+            if ($request->status === 'menunggu_konfirmasi') {
+                $query->whereIn('status_presensi', ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar']);
+            } else {
+                $query->where('status_presensi', $request->status);
+            }
         }
 
         // Filter berdasarkan tanggal mulai

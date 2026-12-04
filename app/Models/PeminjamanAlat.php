@@ -64,13 +64,13 @@ class PeminjamanAlat extends Model
     public function getStatusBadgeAttribute(): string
     {
         return match ($this->status) {
-            'pending_plp' => '<span class="badge bg-warning">Menunggu PLP</span>',
-            'disetujui' => '<span class="badge bg-success">Disetujui</span>',
-            'ditolak' => '<span class="badge bg-danger">Ditolak</span>',
-            'sedang_dipinjam' => '<span class="badge bg-primary">Sedang Dipinjam</span>',
-            'selesai' => '<span class="badge bg-info">Selesai / Dikembalikan</span>',
-            'dibatalkan' => '<span class="badge bg-secondary">Dibatalkan</span>',
-            default => '<span class="badge bg-secondary">' . e(ucfirst((string) $this->status)) . '</span>',
+            'pending_plp' => '<span class="badge rounded-pill bg-warning text-dark px-3 py-2 fw-semibold"><i class="bi bi-hourglass-split me-1"></i>Menunggu PLP</span>',
+            'disetujui' => '<span class="badge rounded-pill bg-success px-3 py-2 fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Disetujui</span>',
+            'ditolak' => '<span class="badge rounded-pill bg-danger px-3 py-2 fw-semibold"><i class="bi bi-x-circle-fill me-1"></i>Ditolak</span>',
+            'sedang_dipinjam' => '<span class="badge rounded-pill bg-primary px-3 py-2 fw-semibold"><i class="bi bi-tools me-1"></i>Sedang Dipinjam</span>',
+            'selesai' => '<span class="badge rounded-pill bg-info text-dark px-3 py-2 fw-semibold"><i class="bi bi-patch-check-fill me-1"></i>Selesai / Dikembalikan</span>',
+            'dibatalkan' => '<span class="badge rounded-pill bg-secondary px-3 py-2 fw-semibold"><i class="bi bi-slash-circle me-1"></i>Dibatalkan</span>',
+            default => '<span class="badge rounded-pill bg-secondary px-3 py-2 fw-semibold">' . e(ucfirst((string) $this->status)) . '</span>',
         };
     }
 }

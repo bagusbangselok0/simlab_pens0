@@ -18,12 +18,18 @@ class LogbookApprovalController extends Controller
         $user = Auth::user();
         $isAdmin = $user->role?->slug === 'admin';
 
-        $baseQuery = LogbookPertemuan::with(['logbook.lab', 'logbook.plp', 'logbook.dosen', 'mahasiswa'])
+        $baseQuery = LogbookPertemuan::with(['logbook.lab', 'logbook.plp', 'logbook.dosen', 'logbook.defaultMahasiswa', 'mahasiswa'])
             ->whereHas('logbook', function ($q) use ($user, $isAdmin) {
                 if (!$isAdmin) {
                     $q->where('dosen_id', $user->id);
                 }
             });
+
+        $stats = [
+            'pending' => (clone $baseQuery)->where('status', LogbookPertemuan::STATUS_PENDING_DOSEN)->count(),
+            'approved' => (clone $baseQuery)->where('status', LogbookPertemuan::STATUS_APPROVED)->count(),
+            'rejected' => (clone $baseQuery)->where('status', LogbookPertemuan::STATUS_REJECTED)->count(),
+        ];
 
         $pendingPertemuans = (clone $baseQuery)
             ->where('status', LogbookPertemuan::STATUS_PENDING_DOSEN)
@@ -50,10 +56,15 @@ class LogbookApprovalController extends Controller
             ->get();
 
         $activeTab = $request->get('tab', 'pending');
+        if ($isAdmin && $activeTab === 'auto') {
+            $activeTab = 'pending';
+        }
 
         return view('pages.logbook.approval', compact(
             'title',
             'user',
+            'isAdmin',
+            'stats',
             'pendingPertemuans',
             'historyPertemuans',
             'globalAutoRule',
@@ -218,6 +229,11 @@ class LogbookApprovalController extends Controller
     public function saveAutoApprove(Request $request)
     {
         $user = Auth::user();
+        if ($user->role?->slug === 'admin') {
+            return redirect()->route('logbook.approval.index')
+                ->with('error', 'Pengaturan Auto-Approve khusus untuk Dosen Pengampu.');
+        }
+
         if (!$user->hasApprovedSignature()) {
             return redirect()->route('logbook.approval.index', ['tab' => 'auto'])
                 ->with('error', 'Fitur Auto-Approve hanya dapat diaktifkan setelah TTD digital Anda diverifikasi Admin.');
@@ -226,8 +242,10 @@ class LogbookApprovalController extends Controller
         $validated = $request->validate([
             'plp_id' => ['nullable', 'exists:users,id'],
             'is_enabled' => ['nullable', 'boolean'],
-            'valid_until' => ['nullable', 'date'],
+            'valid_until' => ['nullable', 'date', 'after_or_equal:today'],
             'consent' => ['nullable'],
+        ], [
+            'valid_until.after_or_equal' => 'Tanggal berlaku sampai minimal hari ini.',
         ]);
 
         $isEnabled = $request->boolean('is_enabled');

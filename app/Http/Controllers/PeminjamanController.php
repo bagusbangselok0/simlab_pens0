@@ -213,66 +213,101 @@ class PeminjamanController extends Controller
         ]);
     }
 
+    private function formatStatusBadge(?string $status): string
+    {
+        return match ($status) {
+            'pending_plp' => '<span class="loan-badge is-warning"><i class="bi bi-hourglass-split"></i> Menunggu PLP</span>',
+            'pending_kalab' => '<span class="loan-badge is-info"><i class="bi bi-clock-history"></i> Menunggu Kalab</span>',
+            'disetujui' => '<span class="loan-badge is-success"><i class="bi bi-check-circle-fill"></i> Disetujui</span>',
+            'ditolak' => '<span class="loan-badge is-danger"><i class="bi bi-x-circle-fill"></i> Ditolak</span>',
+            'kadaluarsa' => '<span class="loan-badge is-secondary"><i class="bi bi-calendar-x"></i> Kadaluarsa</span>',
+            'dibatalkan' => '<span class="loan-badge is-danger"><i class="bi bi-slash-circle"></i> Dibatalkan Sistem</span>',
+            'dibatalkan_mahasiswa' => '<span class="loan-badge is-secondary"><i class="bi bi-dash-circle"></i> Dibatalkan Anda</span>',
+            default => '<span class="loan-badge is-secondary">' . e((string) $status) . '</span>',
+        };
+    }
+
     // Menampilkan daftar pinjaman milik mahasiswa yang sedang login
     public function index()
     {
-        $title = 'Daftar Peminjaman Lab';
-        $labs = Lab::where('bisa_dipinjam_ruangan', true)->orderBy('nama_lab')->get(); // Hanya lab yang bisa dipinjam ruangannya
-
+        $title = 'Peminjaman Ruang Lab';
+        $userId = Auth::id();
+        $labs = Lab::with(['labManager.plp', 'labManager.kalab'])
+            ->where('bisa_dipinjam_ruangan', true)
+            ->orderBy('nama_lab')
+            ->get();
 
         if (request()->ajax()) {
-            // Mengambil daftar pinjaman milik mahasiswa
-            $pinjamans = PeminjamanLab::where('mahasiswa_id', Auth::id())
-                ->with('lab') // Eager loading untuk performa
-                ->orderBy('created_at', 'desc')
-                ->get();
+            $query = PeminjamanLab::where('mahasiswa_id', $userId)
+                ->with('lab')
+                ->orderBy('created_at', 'desc');
 
-            return DataTables::of($pinjamans)
+            $statusGroup = request('status_group');
+            if ($statusGroup === 'pending') {
+                $query->whereIn('status', ['pending_plp', 'pending_kalab']);
+            } elseif ($statusGroup === 'approved') {
+                $query->where('status', 'disetujui');
+            } elseif ($statusGroup === 'history') {
+                $query->whereIn('status', ['kadaluarsa', 'ditolak', 'dibatalkan', 'dibatalkan_mahasiswa']);
+            }
+
+            return DataTables::of($query->get())
                 ->addIndexColumn()
                 ->addColumn('nama_lab', function ($row) {
+                    if (!$row->lab) {
+                        return '-';
+                    }
                     return $row->lab->nama_lab . ' (' . $row->lab->kode_lab . ')';
                 })
                 ->addColumn('keperluan', function ($row) {
                     return $row->tujuan;
                 })
                 ->addColumn('waktu_mulai', function ($row) {
-                    return $row->waktu_mulai;
+                    return $row->waktu_mulai ? $row->waktu_mulai->format('d M Y, H:i') : '-';
                 })
                 ->addColumn('waktu_selesai', function ($row) {
-                    return $row->waktu_selesai;
+                    return $row->waktu_selesai ? $row->waktu_selesai->format('d M Y, H:i') : '-';
                 })
                 ->addColumn('status', function ($row) {
-                    if ($row->status == 'pending_plp') {
-                        return '<span class="badge bg-warning">Menunggu PLP</span>';
-                    } elseif ($row->status == 'pending_kalab') {
-                        return '<span class="badge bg-info">Menunggu Kalab</span>';
-                    } elseif ($row->status == 'disetujui') {
-                        return '<span class="badge bg-success">Disetujui</span>';
-                    } elseif ($row->status == 'ditolak') {
-                        return '<span class="badge bg-danger">Ditolak</span>';
-                    } elseif ($row->status == 'kadaluarsa') {
-                        return '<span class="badge bg-secondary">Kadaluarsa</span>';
-                    } elseif ($row->status == 'dibatalkan') {
-                        return '<span class="badge bg-danger">Dibatalkan Sistem</span>';
-                    } elseif ($row->status == 'dibatalkan_mahasiswa') {
-                        return '<span class="badge bg-danger">Dibatalkan Anda</span>';
-                    }
-
-                    return '<span class="badge bg-secondary">' . e((string) $row->status) . '</span>';
+                    return $this->formatStatusBadge($row->status);
                 })
                 ->addColumn('action', function ($pinjam) {
                     $pinjamId = (int) $pinjam->id;
-                    $btn = '<a href="#" class="btn btn-sm btn-info detailData" data-id="' . $pinjamId . '" data-bs-toggle="modal" data-bs-target="#detailModal">Detail</a>';
-                    if (in_array($pinjam->status, ['pending_plp', 'pending_kalab'])) {
-                        $btn .= ' <button class="btn btn-sm btn-danger cancelData" data-id="' . $pinjamId . '">Batalkan</button>';
+                    $btn = '<div class="loan-action-group">';
+                    $btn .= '<button type="button" class="btn btn-sm btn-outline-info loan-action-btn detailData" data-id="' . $pinjamId . '" data-bs-toggle="modal" data-bs-target="#detailModal" title="Lihat Detail"><i class="bi bi-eye"></i><span>Detail</span></button>';
+
+                    if (in_array($pinjam->status, ['pending_plp', 'pending_kalab'], true)) {
+                        $btn .= '<button type="button" class="btn btn-sm btn-outline-danger loan-action-btn cancelData" data-id="' . $pinjamId . '" title="Batalkan Pengajuan"><i class="bi bi-x-circle"></i><span>Batal</span></button>';
                     }
+
+                    if (
+                        in_array($pinjam->status, ['disetujui', 'kadaluarsa'], true)
+                        && !empty($pinjam->ttd_mahasiswa_file)
+                        && !empty($pinjam->ttd_plp_file)
+                        && !empty($pinjam->ttd_kalab_file)
+                    ) {
+                        $btn .= '<a href="' . e(route('peminjaman.cetak', $pinjamId)) . '" target="_blank" class="btn btn-sm btn-outline-secondary loan-action-btn" title="Cetak Surat PDF"><i class="bi bi-printer"></i><span>Cetak</span></a>';
+                    }
+
+                    $btn .= '</div>';
                     return $btn;
                 })
                 ->rawColumns(['status', 'action'])
                 ->make(true);
         }
 
-        return view('pages.peminjaman.index', compact('title', 'labs'));
+        $baseQuery = PeminjamanLab::where('mahasiswa_id', $userId);
+        $stats = [
+            'total' => (clone $baseQuery)->count(),
+            'pending' => (clone $baseQuery)->whereIn('status', ['pending_plp', 'pending_kalab'])->count(),
+            'approved' => (clone $baseQuery)->where('status', 'disetujui')->count(),
+            'rejected_or_other' => (clone $baseQuery)->whereIn('status', ['kadaluarsa', 'ditolak', 'dibatalkan', 'dibatalkan_mahasiswa'])->count(),
+        ];
+        $todayCount = (clone $baseQuery)
+            ->whereDate('created_at', Carbon::today('Asia/Jakarta'))
+            ->count();
+
+        return view('pages.peminjaman.index', compact('title', 'labs', 'stats', 'todayCount'));
     }
 
     public function detailModal($id)
@@ -292,41 +327,40 @@ class PeminjamanController extends Controller
             }
         }
 
-        $plpName = optional($peminjaman->labManager->plp)->full_name ?: optional($peminjaman->labManager->plp)->nama_asli ?: '-';
-        $kalabName = optional($peminjaman->labManager->kalab)->full_name ?: optional($peminjaman->labManager->kalab)->nama_asli ?: '-';
-        $statusBadge = '';
-
-        if ($peminjaman->status == 'pending_plp') {
-            $statusBadge = '<span class="badge bg-warning">Menunggu PLP</span>';
-        } elseif ($peminjaman->status == 'pending_kalab') {
-            $statusBadge = '<span class="badge bg-info">Menunggu Kalab</span>';
-        } elseif ($peminjaman->status == 'disetujui') {
-            $statusBadge = '<span class="badge bg-success">Disetujui</span>';
-        } elseif ($peminjaman->status == 'ditolak') {
-            $statusBadge = '<span class="badge bg-danger">Ditolak</span>';
-        } elseif ($peminjaman->status == 'kadaluarsa') {
-            $statusBadge = '<span class="badge bg-secondary">Kadaluarsa</span>';
-        } elseif ($peminjaman->status == 'dibatalkan') {
-            $statusBadge = '<span class="badge bg-danger">Dibatalkan Sistem</span>';
-        } elseif ($peminjaman->status == 'dibatalkan_mahasiswa') {
-            $statusBadge = '<span class="badge bg-danger">Dibatalkan Anda</span>';
-        }
+        $plpName = optional($peminjaman->labManager?->plp)->full_name ?: optional($peminjaman->labManager?->plp)->nama_asli ?: '-';
+        $kalabName = optional($peminjaman->labManager?->kalab)->full_name ?: optional($peminjaman->labManager?->kalab)->nama_asli ?: '-';
+        $tglTtdPlp = $peminjaman->tgl_ttd_plp ? $peminjaman->tgl_ttd_plp->format('d M Y, H:i') : '-';
+        $tglTtdKalab = $peminjaman->tgl_ttd_kalab ? $peminjaman->tgl_ttd_kalab->format('d M Y, H:i') : '-';
+        $canPrint = in_array($peminjaman->status, ['disetujui', 'kadaluarsa'], true)
+            && !empty($peminjaman->ttd_mahasiswa_file)
+            && !empty($peminjaman->ttd_plp_file)
+            && !empty($peminjaman->ttd_kalab_file);
 
         return response()->json([
             'success' => true,
             'data' => [
-                'nama_lab' => $peminjaman->lab->nama_lab,
+                'id' => $peminjaman->id,
+                'nama_lab' => $peminjaman->lab?->nama_lab ?? '-',
+                'kode_lab' => $peminjaman->lab?->kode_lab ?? '-',
+                'lokasi_lab' => $peminjaman->lab?->lokasi ?? '-',
+                'tujuan' => $peminjaman->tujuan ?? '-',
+                'waktu_mulai' => $peminjaman->waktu_mulai ? $peminjaman->waktu_mulai->format('d M Y, H:i') : '-',
+                'waktu_selesai' => $peminjaman->waktu_selesai ? $peminjaman->waktu_selesai->format('d M Y, H:i') : '-',
                 'plp' => $plpName,
-                'tg_ttd_plp' => $peminjaman->tgl_ttd_plp ? $peminjaman->tgl_ttd_plp->format('d-m-Y H:i') : '-',
+                'tgl_ttd_plp' => $tglTtdPlp,
+                'tg_ttd_plp' => $tglTtdPlp,
                 'kalab' => $kalabName,
-                'tg_ttd_kalab' => $peminjaman->tgl_ttd_kalab ? $peminjaman->tgl_ttd_kalab->format('d-m-Y H:i') : '-',
-                'catatan_tolak' => $peminjaman->catatan_tolak ?? '-',
-                'penolak' => $penolak ? '(Ditolak oleh ' . $penolak . ')' : '-',
-                'status_badge' => $statusBadge,
+                'tgl_ttd_kalab' => $tglTtdKalab,
+                'tg_ttd_kalab' => $tglTtdKalab,
+                'catatan_tolak' => $peminjaman->catatan_tolak ?? '',
+                'penolak' => $penolak ? 'Ditolak oleh ' . $penolak : '',
+                'status' => $peminjaman->status,
+                'status_badge' => $this->formatStatusBadge($peminjaman->status),
+                'can_print' => $canPrint,
                 'ttd_mahasiswa_file' => $peminjaman->ttd_mahasiswa_file,
                 'ttd_plp_file' => $peminjaman->ttd_plp_file,
                 'ttd_kalab_file' => $peminjaman->ttd_kalab_file,
-                'created_at' => $peminjaman->created_at->format('d-m-Y H:i'),
+                'created_at' => $peminjaman->created_at ? $peminjaman->created_at->format('d M Y, H:i') : '-',
             ],
         ], 200);
     }
