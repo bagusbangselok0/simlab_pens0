@@ -253,6 +253,7 @@ Route::middleware('auth')->group(function () {
             Route::put('/{id}', [UserController::class, 'update'])->name('users.update');
             Route::delete('/{id}', [UserController::class, 'destroy'])->name('users.destroy');
             Route::patch('/{id}/verify', [UserController::class, 'verifyUser'])->name('users.verify');
+            Route::patch('/{id}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle_active');
             Route::post('/{id}/generate-reset-link', [UserController::class, 'generateResetLink'])
                 ->middleware('throttle:password-reset')
                 ->name('users.reset_link');

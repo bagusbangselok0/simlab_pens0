@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Lab;
+use App\Models\LabManager;
 use App\Models\PeminjamanLab;
 use App\Models\PresensiLab;
 use App\Models\User;
 use App\Notifications\PresensiNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class PresensiController extends Controller
 {
@@ -443,51 +446,181 @@ class PresensiController extends Controller
     public function indexMonitoring(Request $request)
     {
         $user = Auth::user();
-        if ($user && $user->role?->slug === 'dosen' && !$user->isKalab()) {
+        $roleSlug = strtolower((string) ($user?->role?->slug ?? ''));
+
+        if ($user && $roleSlug === 'dosen' && !$user->isKalab()) {
             abort(403, 'Halaman ini khusus untuk Kepala Laboratorium, PLP, Satpam, atau Admin.');
         }
 
         $title = 'Monitoring Presensi Lab';
 
-        if ($request->ajax()) {
-            $status = $request->query('status');
+        // Batasi data sesuai laboratorium yang dikelola untuk PLP dan Kalab; Admin & Satpam melihat seluruh lab.
+        $allowedLabIds = null;
+        if ($user) {
+            if ($roleSlug === 'plp' || (int) $user->jabatan_id === 4) {
+                $allowedLabIds = LabManager::where('plp_id', $user->id)
+                    ->pluck('lab_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->toArray();
+            } elseif ($roleSlug === 'dosen') {
+                $allowedLabIds = LabManager::where('kalab_id', $user->id)
+                    ->pluck('lab_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->toArray();
+            }
+        }
 
-            $query = PresensiLab::with(['peminjamanLab.lab', 'mahasiswa', 'satpamMasuk', 'satpamKeluar'])
-                ->orderBy('created_at', 'desc');
+        $isScopedRole = $allowedLabIds !== null;
 
-            if ($status === 'didalam') {
-                $query->where('status_presensi', 'didalam');
-            } elseif ($status === 'selesai') {
-                $query->where('status_presensi', 'selesai');
-            } else {
-                $query->whereIn('status_presensi', ['didalam', 'menunggu_konfirmasi_keluar', 'selesai']);
+        $baseScopedQuery = PresensiLab::query();
+        if ($allowedLabIds !== null) {
+            $baseScopedQuery->whereHas('peminjamanLab', function ($q) use ($allowedLabIds) {
+                if (empty($allowedLabIds)) {
+                    $q->whereRaw('1 = 0');
+                } else {
+                    $q->whereIn('lab_id', $allowedLabIds);
+                }
+            });
+        }
+
+        $nowWib = now('Asia/Jakarta');
+        $todayStr = $nowWib->toDateString();
+
+        $stats = [
+            'didalam' => (clone $baseScopedQuery)->where('status_presensi', 'didalam')->count(),
+            'menunggu' => (clone $baseScopedQuery)->whereIn('status_presensi', [
+                'menunggu_konfirmasi_masuk',
+                'menunggu_konfirmasi_keluar',
+            ])->count(),
+            'selesai_hari_ini' => (clone $baseScopedQuery)
+                ->where('status_presensi', 'selesai')
+                ->whereDate('tanggal_presensi', $todayStr)
+                ->count(),
+            'belum_hadir_hari_ini' => (clone $baseScopedQuery)
+                ->where('status_presensi', 'belum_hadir')
+                ->whereDate('tanggal_presensi', $todayStr)
+                ->count(),
+        ];
+
+        if ($request->ajax() || $request->wantsJson()) {
+            $status = (string) $request->query('status', '');
+            $labId = $request->query('lab_id');
+            $tanggalMulai = $request->query('tanggal_mulai');
+            $tanggalSelesai = $request->query('tanggal_selesai');
+
+            $query = (clone $baseScopedQuery)
+                ->with(['peminjamanLab.lab', 'peminjamanLab.labManager', 'mahasiswa', 'satpamMasuk', 'satpamKeluar']);
+
+            if ($status === 'menunggu_konfirmasi') {
+                $query->whereIn('status_presensi', ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar']);
+            } elseif (in_array($status, [
+                'didalam',
+                'menunggu_konfirmasi_masuk',
+                'menunggu_konfirmasi_keluar',
+                'selesai',
+                'belum_hadir',
+                'tidak_hadir',
+            ], true)) {
+                $query->where('status_presensi', $status);
             }
 
-            $presensiAll = $query->get();
+            if (!empty($labId)) {
+                $targetLabId = (int) $labId;
+                $query->whereHas('peminjamanLab', function ($q) use ($targetLabId) {
+                    $q->where('lab_id', $targetLabId);
+                });
+            }
 
-            $data = $presensiAll->map(function (PresensiLab $presensi) {
+            if (!empty($tanggalMulai)) {
+                $query->whereDate('tanggal_presensi', '>=', $tanggalMulai);
+            }
+
+            if (!empty($tanggalSelesai)) {
+                $query->whereDate('tanggal_presensi', '<=', $tanggalSelesai);
+            }
+
+            $presensiAll = $query
+                ->orderByDesc('tanggal_presensi')
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id')
+                ->limit(500)
+                ->get();
+
+            $data = $presensiAll->map(function (PresensiLab $presensi) use ($user) {
+                $peminjaman = $presensi->peminjamanLab;
+                $lab = $peminjaman?->lab;
+                $mahasiswa = $presensi->mahasiswa;
+
+                $waktuMulai = $peminjaman?->waktu_mulai?->copy()->setTimezone('Asia/Jakarta');
+                $waktuSelesai = $peminjaman?->waktu_selesai?->copy()->setTimezone('Asia/Jakarta');
+                $jamMasuk = $presensi->jam_masuk?->copy()->setTimezone('Asia/Jakarta');
+                $jamKeluar = $presensi->jam_keluar?->copy()->setTimezone('Asia/Jakarta');
+                $tglPresensi = $presensi->tanggal_presensi?->copy();
+
+                $jadwalRange = '-';
+                if ($waktuMulai && $waktuSelesai) {
+                    $jadwalRange = $waktuMulai->isSameDay($waktuSelesai)
+                        ? $waktuMulai->format('H:i') . ' - ' . $waktuSelesai->format('H:i') . ' WIB'
+                        : $waktuMulai->format('d/m H:i') . ' - ' . $waktuSelesai->format('d/m H:i');
+                }
+
+                $durasi = null;
+                if ($jamMasuk && $jamKeluar) {
+                    $diffMinutes = $jamMasuk->diffInMinutes($jamKeluar);
+                    $hours = intdiv($diffMinutes, 60);
+                    $minutes = $diffMinutes % 60;
+                    $durasi = ($hours > 0 ? $hours . ' jam ' : '') . $minutes . ' menit';
+                }
+
+                $canDownloadPdf = $peminjaman && $user
+                    ? Gate::forUser($user)->allows('downloadPdf', $peminjaman)
+                    : false;
+
+                $sortTimestamp = $tglPresensi
+                    ? $tglPresensi->format('Y-m-d') . ' ' . ($jamMasuk?->format('H:i:s') ?? ($waktuMulai?->format('H:i:s') ?? '00:00:00'))
+                    : ($presensi->updated_at?->copy()->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s') ?? '');
+
                 return [
                     'id' => $presensi->id,
-                    'mahasiswa_name' => $presensi->mahasiswa->full_name ?? '-',
-                    'mahasiswa_email' => $presensi->mahasiswa->email ?? '-',
-                    'lab_name' => $presensi->peminjamanLab->lab->nama_lab ?? '-',
-                    'lab_code' => $presensi->peminjamanLab->lab->kode_lab ?? '-',
-                    'tujuan' => $presensi->peminjamanLab->tujuan ?? '-',
-                    'waktu_mulai' => optional($presensi->peminjamanLab->waktu_mulai)->setTimezone('Asia/Jakarta')->format('d/m/Y H:i'),
-                    'waktu_selesai' => optional($presensi->peminjamanLab->waktu_selesai)->setTimezone('Asia/Jakarta')->format('d/m/Y H:i'),
+                    'peminjaman_lab_id' => $peminjaman?->id,
+                    'can_download_pdf' => $canDownloadPdf,
+                    'pdf_url' => $canDownloadPdf ? route('presensi.monitoring.cetak', $peminjaman->id) : null,
+                    'mahasiswa_name' => $mahasiswa->nama_asli ?? $mahasiswa->full_name ?? '-',
+                    'mahasiswa_nrp' => $mahasiswa->nrp ?? null,
+                    'mahasiswa_email' => $mahasiswa->email ?? '-',
+                    'lab_name' => $lab->nama_lab ?? '-',
+                    'lab_code' => $lab->kode_lab ?? '-',
+                    'tujuan' => $peminjaman->tujuan ?? '-',
+                    'tanggal_presensi' => $tglPresensi ? $tglPresensi->locale('id')->translatedFormat('d M Y') : '-',
+                    'hari_presensi' => $tglPresensi ? $tglPresensi->locale('id')->dayName : '-',
+                    'tanggal_sort' => $sortTimestamp,
+                    'jadwal_range' => $jadwalRange,
+                    'jam_masuk' => $jamMasuk ? $jamMasuk->format('H:i') . ' WIB' : null,
+                    'satpam_masuk' => $presensi->satpamMasuk?->nama_asli ?? $presensi->satpamMasuk?->full_name ?? null,
+                    'jam_keluar' => $jamKeluar ? $jamKeluar->format('H:i') . ' WIB' : null,
+                    'satpam_keluar' => $presensi->satpamKeluar?->nama_asli ?? $presensi->satpamKeluar?->full_name ?? null,
+                    'durasi' => $durasi,
                     'status_presensi' => $presensi->status_presensi,
-                    'satpam_masuk' => $presensi->satpamMasuk->full_name ?? 'N/A',
-                    'satpam_keluar' => $presensi->satpamKeluar->full_name ?? 'N/A',
-                    'created_at' => optional($presensi->created_at)->format('d/m/Y H:i'),
-                    'jam_masuk' => optional($presensi->jam_masuk)->format('d/m/Y H:i'),
-                    'jam_keluar' => optional($presensi->jam_keluar)->format('d/m/Y H:i'),
-                    'peminjaman_lab_id' => $presensi->peminjamanLab->id,
                 ];
             });
 
-            return response()->json(['data' => $data]);
+            return response()->json([
+                'data' => $data,
+                'stats' => $stats,
+                'updated_at' => now('Asia/Jakarta')->format('H:i:s') . ' WIB',
+            ]);
         }
 
-        return view('pages.presensi_monitoring.index', compact('title'));
+        $labList = $allowedLabIds !== null
+            ? (empty($allowedLabIds) ? collect() : Lab::whereIn('id', $allowedLabIds)->orderBy('nama_lab')->get())
+            : Lab::orderBy('nama_lab')->get();
+
+        return view('pages.presensi_monitoring.index', compact(
+            'title',
+            'stats',
+            'labList',
+            'isScopedRole',
+            'todayStr'
+        ));
     }
 }
