@@ -3,6 +3,200 @@
 
 @section('styles')
     @include('pages.partials.mahasiswa-loan-styles')
+    <style>
+        /* DataTables Controls & Pagination Alignment */
+        .loan-panel .dataTables_wrapper .dataTables_length label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: #64748b;
+            margin-bottom: 0;
+        }
+
+        .loan-panel .dataTables_wrapper .dataTables_length select {
+            width: auto !important;
+            display: inline-block !important;
+            min-width: 68px;
+            border-radius: 8px;
+        }
+
+        .loan-panel .dataTables_wrapper .dataTables_filter {
+            text-align: right;
+        }
+
+        .loan-panel .dataTables_wrapper .dataTables_filter label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .loan-panel .dataTables_wrapper .dataTables_filter input {
+            border-radius: 10px;
+            min-width: 230px;
+        }
+
+        .loan-panel .dataTables_wrapper .pagination {
+            flex-wrap: wrap;
+            row-gap: 0.35rem;
+            margin-bottom: 0;
+        }
+
+        .monitoring-cell-val {
+            min-width: 0;
+            max-width: 100%;
+            overflow-wrap: anywhere;
+        }
+
+        .monitoring-tujuan-text {
+            max-width: 240px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .monitoring-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .monitoring-meta-group,
+        .monitoring-btn-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .monitoring-auto-pill {
+            font-size: 0.78rem;
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background-color: rgba(148, 163, 184, 0.06);
+            white-space: nowrap;
+        }
+
+        /* Mobile Card & Toolbar Ergonomics (< 768px) */
+        @media (max-width: 767.98px) {
+            .monitoring-toolbar {
+                width: 100%;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.55rem;
+            }
+
+            .monitoring-meta-group {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .monitoring-btn-group {
+                width: 100%;
+            }
+
+            .monitoring-btn-group .btn {
+                flex: 1 1 0;
+                justify-content: center;
+                display: inline-flex;
+                align-items: center;
+            }
+
+            .loan-panel .dataTables_wrapper .dataTables_filter {
+                text-align: left !important;
+                width: 100%;
+            }
+
+            .loan-panel .dataTables_wrapper .dataTables_filter label {
+                display: flex !important;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.3rem;
+                width: 100%;
+            }
+
+            .loan-panel .dataTables_wrapper .dataTables_filter input {
+                min-width: 0 !important;
+                width: 100% !important;
+                margin-left: 0 !important;
+            }
+
+            .loan-panel .dataTables_wrapper .dataTables_info {
+                font-size: 0.78rem;
+                padding-top: 0.25rem !important;
+            }
+
+            /* Primary Mahasiswa Cell as Full-Width Card Header */
+            #presensiTable.loan-mobile-cards tbody td.monitoring-col-primary {
+                display: block !important;
+                text-align: left !important;
+                padding: 0.1rem 0 0.6rem 0 !important;
+                margin-bottom: 0.2rem !important;
+                border-bottom: 1px solid rgba(148, 163, 184, 0.25) !important;
+            }
+
+            #presensiTable.loan-mobile-cards tbody td.monitoring-col-primary::before {
+                display: none !important;
+            }
+
+            /* Clean Key-Value Rows Without Horizontal Crushing */
+            #presensiTable.loan-mobile-cards tbody td:not(.dataTables_empty):not(.monitoring-col-primary):not(.loan-col-action) {
+                align-items: flex-start;
+                padding: 0.45rem 0 !important;
+            }
+
+            #presensiTable.loan-mobile-cards tbody td:not(.dataTables_empty):not(.monitoring-col-primary):not(.loan-col-action)::before {
+                max-width: 36%;
+                padding-top: 0.12rem;
+            }
+
+            #presensiTable.loan-mobile-cards tbody td .monitoring-cell-val {
+                flex: 1 1 0;
+                text-align: right;
+            }
+
+            #presensiTable.loan-mobile-cards tbody td .loan-badge {
+                white-space: normal;
+                text-align: right;
+                line-height: 1.3;
+            }
+
+            .monitoring-tujuan-text {
+                max-width: 100%;
+                white-space: normal;
+                display: -webkit-box;
+                -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+
+            /* Hide Empty Action Row on Mobile; Full-Width Button When PDF Exists */
+            #presensiTable.loan-mobile-cards tbody td.loan-col-action.is-empty-action {
+                display: none !important;
+            }
+
+            #presensiTable.loan-mobile-cards tbody td.loan-col-action {
+                padding-top: 0.65rem !important;
+            }
+
+            #presensiTable.loan-mobile-cards tbody td.loan-col-action .loan-action-group,
+            #presensiTable.loan-mobile-cards tbody td.loan-col-action .loan-action-btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            #presensiTable.loan-mobile-cards tbody tr.has-no-pdf td[data-label="Status"] {
+                border-bottom: 0 !important;
+                padding-bottom: 0.1rem !important;
+            }
+        }
+    </style>
 @endsection
 
 @section('content')
@@ -75,32 +269,35 @@
                         </div>
                     </div>
 
-                    <div class="loan-header-actions d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                        <span class="loan-badge is-secondary" id="lastUpdatedBadge" title="Waktu pembaruan data terakhir">
-                            <i class="bi bi-clock"></i><span id="lastUpdatedText">Memuat...</span>
-                        </span>
+                    <div class="monitoring-toolbar flex-shrink-0">
+                        <div class="monitoring-meta-group">
+                            <span class="loan-badge is-secondary" id="lastUpdatedBadge" title="Waktu pembaruan data terakhir">
+                                <i class="bi bi-clock"></i><span id="lastUpdatedText">Memuat...</span>
+                            </span>
 
-                        <div class="form-check form-switch mb-0 d-inline-flex align-items-center gap-1 px-2 py-1 rounded-pill border"
-                            style="font-size: 0.78rem; border-color: rgba(148, 163, 184, 0.35) !important;">
-                            <input class="form-check-input m-0" type="checkbox" id="autoRefreshToggle" style="cursor: pointer;">
-                            <label class="form-check-label fw-semibold" for="autoRefreshToggle" style="cursor: pointer;">
-                                Auto 30d
-                            </label>
+                            <div class="form-check form-switch mb-0 d-inline-flex align-items-center gap-1 monitoring-auto-pill">
+                                <input class="form-check-input m-0" type="checkbox" id="autoRefreshToggle" style="cursor: pointer;">
+                                <label class="form-check-label fw-semibold" for="autoRefreshToggle" style="cursor: pointer;">
+                                    Auto 30d
+                                </label>
+                            </div>
                         </div>
 
-                        <button type="button"
-                            class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold d-md-none"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#monitoringFilterCollapse"
-                            aria-expanded="false"
-                            aria-controls="monitoringFilterCollapse">
-                            <i class="bi bi-funnel me-1"></i>Filter
-                        </button>
+                        <div class="monitoring-btn-group">
+                            <button type="button"
+                                class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold d-md-none"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#monitoringFilterCollapse"
+                                aria-expanded="false"
+                                aria-controls="monitoringFilterCollapse">
+                                <i class="bi bi-funnel me-1"></i>Filter
+                            </button>
 
-                        <button type="button" id="btnRefreshMonitoring"
-                            class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">
-                            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
-                        </button>
+                            <button type="button" id="btnRefreshMonitoring"
+                                class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">
+                                <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -159,11 +356,11 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-6 col-md-2">
+                            <div class="col-12 col-sm-6 col-md-2">
                                 <label for="filter_tanggal_mulai" class="form-label small fw-semibold mb-1">Dari Tanggal</label>
                                 <input type="date" class="form-control form-control-sm" id="filter_tanggal_mulai">
                             </div>
-                            <div class="col-6 col-md-2">
+                            <div class="col-12 col-sm-6 col-md-2">
                                 <label for="filter_tanggal_selesai" class="form-label small fw-semibold mb-1">Sampai Tanggal</label>
                                 <input type="date" class="form-control form-control-sm" id="filter_tanggal_selesai">
                             </div>
@@ -175,7 +372,7 @@
                                         <i class="bi bi-calendar-event me-1"></i>Hari Ini
                                     </button>
                                     <button type="button" id="btnResetFilter"
-                                        class="btn btn-outline-secondary btn-sm rounded-3 fw-semibold"
+                                        class="btn btn-outline-secondary btn-sm rounded-3 fw-semibold px-3"
                                         title="Reset semua filter">
                                         <i class="bi bi-arrow-counterclockwise"></i>
                                     </button>
@@ -203,7 +400,7 @@
                     <p class="text-muted small mb-3" id="monitoringEmptyDesc">
                         Tidak ditemukan data presensi yang sesuai dengan filter yang dipilih.
                     </p>
-                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <div class="d-flex flex-column flex-sm-row justify-content-center gap-2 mx-auto" style="max-width: 340px;">
                         <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4 fw-semibold" id="btnEmptyReset">
                             <i class="bi bi-arrow-counterclockwise me-1"></i>Lihat Semua Status
                         </button>
@@ -245,17 +442,18 @@
             const indonesianDataTableLang = {
                 sEmptyTable: 'Tidak ada data yang tersedia pada tabel ini',
                 sProcessing: 'Sedang memproses...',
-                sLengthMenu: 'Tampilkan _MENU_ entri',
+                sLengthMenu: 'Tampilkan _MENU_ data',
                 sZeroRecords: 'Tidak ditemukan data yang sesuai',
-                sInfo: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ entri',
-                sInfoEmpty: 'Menampilkan 0 sampai 0 dari 0 entri',
-                sInfoFiltered: '(disaring dari _MAX_ entri keseluruhan)',
+                sInfo: 'Menampilkan _START_ - _END_ dari _TOTAL_ data',
+                sInfoEmpty: 'Menampilkan 0 data',
+                sInfoFiltered: '(disaring dari _MAX_ total data)',
                 sSearch: 'Cari:',
+                searchPlaceholder: 'Nama, NRP, lab, satpam...',
                 oPaginate: {
-                    sFirst: 'Pertama',
-                    sPrevious: 'Sebelumnya',
-                    sNext: 'Selanjutnya',
-                    sLast: 'Terakhir'
+                    sFirst: '«',
+                    sPrevious: '‹',
+                    sNext: '›',
+                    sLast: '»'
                 }
             };
 
@@ -290,46 +488,50 @@
             function renderMasukCell(item) {
                 if (item.jam_masuk) {
                     const satpamLine = item.satpam_masuk
-                        ? `<small class="text-muted d-block"><i class="bi bi-shield-check me-1"></i>${escapeHtml(item.satpam_masuk)}</small>`
+                        ? `<small class="text-muted d-block mt-1"><i class="bi bi-shield-check me-1"></i>${escapeHtml(item.satpam_masuk)}</small>`
                         : '';
                     return `
-                        <span class="text-success fw-semibold text-nowrap">
-                            <i class="bi bi-box-arrow-in-right me-1"></i>${escapeHtml(item.jam_masuk)}
-                        </span>
-                        ${satpamLine}
+                        <div class="monitoring-cell-val">
+                            <span class="text-success fw-semibold">
+                                <i class="bi bi-box-arrow-in-right me-1"></i>${escapeHtml(item.jam_masuk)}
+                            </span>
+                            ${satpamLine}
+                        </div>
                     `;
                 }
                 if (item.status_presensi === 'menunggu_konfirmasi_masuk') {
                     const targetSatpam = item.satpam_masuk ? ` (${escapeHtml(item.satpam_masuk)})` : '';
-                    return `<span class="text-warning fw-semibold small"><i class="bi bi-hourglass-split me-1"></i>Menunggu ACC${targetSatpam}</span>`;
+                    return `<div class="monitoring-cell-val"><span class="text-warning fw-semibold small"><i class="bi bi-hourglass-split me-1"></i>Menunggu ACC${targetSatpam}</span></div>`;
                 }
-                return '<span class="text-muted">-</span>';
+                return '<div class="monitoring-cell-val"><span class="text-muted">-</span></div>';
             }
 
             function renderKeluarCell(item) {
                 if (item.jam_keluar) {
                     const durasiBadge = item.durasi
-                        ? `<small class="text-primary fw-semibold d-block"><i class="bi bi-stopwatch me-1"></i>${escapeHtml(item.durasi)}</small>`
+                        ? `<small class="text-primary fw-semibold d-block mt-1"><i class="bi bi-stopwatch me-1"></i>${escapeHtml(item.durasi)}</small>`
                         : '';
                     const satpamLine = item.satpam_keluar
                         ? `<small class="text-muted d-block"><i class="bi bi-shield-check me-1"></i>${escapeHtml(item.satpam_keluar)}</small>`
                         : '';
                     return `
-                        <span class="text-danger fw-semibold text-nowrap">
-                            <i class="bi bi-box-arrow-right me-1"></i>${escapeHtml(item.jam_keluar)}
-                        </span>
-                        ${durasiBadge}
-                        ${satpamLine}
+                        <div class="monitoring-cell-val">
+                            <span class="text-danger fw-semibold">
+                                <i class="bi bi-box-arrow-right me-1"></i>${escapeHtml(item.jam_keluar)}
+                            </span>
+                            ${durasiBadge}
+                            ${satpamLine}
+                        </div>
                     `;
                 }
                 if (item.status_presensi === 'menunggu_konfirmasi_keluar') {
                     const targetSatpam = item.satpam_keluar ? ` (${escapeHtml(item.satpam_keluar)})` : '';
-                    return `<span class="text-warning fw-semibold small"><i class="bi bi-hourglass-split me-1"></i>Menunggu ACC${targetSatpam}</span>`;
+                    return `<div class="monitoring-cell-val"><span class="text-warning fw-semibold small"><i class="bi bi-hourglass-split me-1"></i>Menunggu ACC${targetSatpam}</span></div>`;
                 }
                 if (item.status_presensi === 'didalam') {
-                    return '<span class="text-success small fw-medium">Masih di dalam lab</span>';
+                    return '<div class="monitoring-cell-val"><span class="text-success small fw-medium">Masih di dalam lab</span></div>';
                 }
-                return '<span class="text-muted">-</span>';
+                return '<div class="monitoring-cell-val"><span class="text-muted">-</span></div>';
             }
 
             function updateStats(stats, updatedAt) {
@@ -376,29 +578,38 @@
                         ? ` (${escapeHtml(item.lab_code)})`
                         : '';
 
-                    const pdfBtn = item.can_download_pdf && item.pdf_url
+                    const hasPdf = Boolean(item.can_download_pdf && item.pdf_url);
+                    const pdfBtn = hasPdf
                         ? `<div class="loan-action-group">
                                 <a href="${escapeHtml(item.pdf_url)}" target="_blank" class="btn btn-sm btn-outline-danger loan-action-btn" title="Cetak Surat Peminjaman PDF">
-                                    <i class="bi bi-file-earmark-pdf"></i><span>PDF</span>
+                                    <i class="bi bi-file-earmark-pdf"></i><span>Surat Peminjaman (PDF)</span>
                                 </a>
                            </div>`
                         : '<span class="text-muted">-</span>';
 
                     const rowHtml = `
-                        <tr data-status="${escapeHtml(item.status_presensi)}">
-                            <td data-label="Mahasiswa">
-                                <div class="fw-bold">${escapeHtml(item.mahasiswa_name)}</div>
-                                <small class="text-muted">${nrpEmail}</small>
-                            </td>
-                            <td data-label="Lab & Tujuan" class="loan-col-list">
-                                <span class="loan-badge is-primary mb-1">${escapeHtml(item.lab_name)}${labCodeText}</span>
-                                <div class="small text-muted text-truncate" style="max-width: 240px;" title="${escapeHtml(item.tujuan)}">
-                                    ${escapeHtml(item.tujuan)}
+                        <tr data-status="${escapeHtml(item.status_presensi)}" class="${hasPdf ? '' : 'has-no-pdf'}">
+                            <td data-label="Mahasiswa" class="monitoring-col-primary">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="fw-bold text-wrap lh-sm">${escapeHtml(item.mahasiswa_name)}</div>
+                                        <small class="text-muted d-block text-break mt-1">${nrpEmail}</small>
+                                    </div>
                                 </div>
                             </td>
-                            <td data-label="Tanggal & Jadwal" data-order="${escapeHtml(item.tanggal_sort || '')}" class="text-nowrap">
-                                <div class="fw-semibold">${escapeHtml(item.tanggal_presensi)}</div>
-                                <small class="text-muted d-block">${escapeHtml(item.hari_presensi)} &bull; ${escapeHtml(item.jadwal_range)}</small>
+                            <td data-label="Lab & Tujuan" class="loan-col-list">
+                                <div class="monitoring-cell-val">
+                                    <span class="loan-badge is-primary mb-1">${escapeHtml(item.lab_name)}${labCodeText}</span>
+                                    <div class="small text-muted monitoring-tujuan-text" title="${escapeHtml(item.tujuan)}">
+                                        ${escapeHtml(item.tujuan)}
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-label="Tanggal & Jadwal" data-order="${escapeHtml(item.tanggal_sort || '')}">
+                                <div class="monitoring-cell-val">
+                                    <div class="fw-semibold">${escapeHtml(item.tanggal_presensi)}</div>
+                                    <small class="text-muted d-block mt-1">${escapeHtml(item.hari_presensi)} &bull; ${escapeHtml(item.jadwal_range)}</small>
+                                </div>
                             </td>
                             <td data-label="Presensi Masuk">
                                 ${renderMasukCell(item)}
@@ -406,10 +617,12 @@
                             <td data-label="Presensi Keluar">
                                 ${renderKeluarCell(item)}
                             </td>
-                            <td data-label="Status" class="text-center text-nowrap">
-                                ${getStatusBadge(item.status_presensi)}
+                            <td data-label="Status" class="text-center">
+                                <div class="monitoring-cell-val">
+                                    ${getStatusBadge(item.status_presensi)}
+                                </div>
                             </td>
-                            <td data-label="Aksi" class="text-end text-nowrap loan-col-action">
+                            <td data-label="Aksi" class="text-end loan-col-action ${hasPdf ? '' : 'is-empty-action'}">
                                 ${pdfBtn}
                             </td>
                         </tr>
@@ -420,8 +633,12 @@
                 dataTableInstance = $('#presensiTable').DataTable({
                     responsive: false,
                     autoWidth: false,
+                    pagingType: 'simple_numbers',
                     pageLength: 25,
                     order: [[2, 'desc']],
+                    dom: "<'row g-2 align-items-center mb-3'<'col-12 col-md-5'l><'col-12 col-md-7'f>>" +
+                         "<'row'<'col-12'tr>>" +
+                         "<'row g-2 align-items-center mt-2'<'col-12 col-md-5'i><'col-12 col-md-7'p>>",
                     language: indonesianDataTableLang,
                     columnDefs: [
                         { orderable: false, targets: [6] }
