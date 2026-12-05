@@ -161,14 +161,9 @@
 
     <div class="title-section">
         <h4>DAFTAR PEMINJAMAN LABORATORIUM</h4>
-        @if ($selectedStudent)
-            <p><strong>Filter Mahasiswa:</strong> {{ $selectedStudent->nama_asli }} (NRP:
-                {{ $selectedStudent->nrp ?? '-' }})</p>
-        @else
-            <p><strong>Filter:</strong> Semua Mahasiswa</p>
-        @endif
+        <p><strong>{{ $filterSummary ?? ($selectedStudent ? 'Filter Mahasiswa: ' . $selectedStudent->nama_asli . ' (NRP: ' . ($selectedStudent->nrp ?? '-') . ')' : 'Filter: Semua Mahasiswa & Laboratorium') }}</strong></p>
         <p style="font-size: 8.5pt; color: #666; margin-top: 2px;">
-            Waktu Cetak: {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') }} WIB
+            Waktu Cetak: {{ \Carbon\Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('d F Y, H:i') }} WIB
         </p>
     </div>
 

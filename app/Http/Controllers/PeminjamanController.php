@@ -21,83 +21,177 @@ class PeminjamanController extends Controller
     public function indexAdmin(Request $request)
     {
         $title = 'Semua Peminjaman Lab';
-        $students = User::where('role_id', 5)->orderBy('nama_asli')->get();
+        $students = User::whereHas('role', fn ($q) => $q->where('slug', 'mahasiswa'))
+            ->orderBy('nama_asli')
+            ->get();
+        $labs = Lab::orderBy('nama_lab')->get();
+
+        $stats = $this->buildAdminLoanStats();
 
         if ($request->ajax()) {
-            $query = PeminjamanLab::with(['mahasiswa', 'lab'])
-                ->orderBy('created_at', 'desc');
+            $query = PeminjamanLab::with(['mahasiswa', 'lab']);
 
-            if ($request->mahasiswa_id) {
-                $query->where('mahasiswa_id', $request->mahasiswa_id);
+            if ($request->filled('mahasiswa_id')) {
+                $query->where('mahasiswa_id', (int) $request->input('mahasiswa_id'));
+            }
+
+            if ($request->filled('lab_id')) {
+                $query->where('lab_id', (int) $request->input('lab_id'));
+            }
+
+            $statusFilter = (string) $request->input('status_filter', '');
+            if ($statusFilter === 'pending') {
+                $query->whereIn('status', ['pending_plp', 'pending_kalab']);
+            } elseif ($statusFilter === 'approved') {
+                $query->whereIn('status', ['disetujui', 'selesai']);
+            } elseif ($statusFilter === 'history') {
+                $query->whereIn('status', ['kadaluarsa', 'ditolak', 'dibatalkan', 'dibatalkan_mahasiswa']);
+            } elseif (in_array($statusFilter, [
+                'pending_plp',
+                'pending_kalab',
+                'disetujui',
+                'selesai',
+                'ditolak',
+                'kadaluarsa',
+                'dibatalkan',
+                'dibatalkan_mahasiswa',
+            ], true)) {
+                $query->where('status', $statusFilter);
+            }
+
+            if ($request->filled('tanggal_mulai')) {
+                $query->whereDate('waktu_mulai', '>=', $request->input('tanggal_mulai'));
+            }
+
+            if ($request->filled('tanggal_selesai')) {
+                $query->whereDate('waktu_mulai', '<=', $request->input('tanggal_selesai'));
+            }
+
+            if (!$request->filled('order')) {
+                $query->orderByDesc('created_at')->orderByDesc('id');
             }
 
             return DataTables::of($query)
-                ->addIndexColumn()
-                ->addColumn('mahasiswa', function ($row) {
-                    return e($row->mahasiswa?->nama_asli ?? '-') . '<br><small class="text-muted">' . e($row->mahasiswa?->nrp ?? '-') . '</small>';
-                })
-                ->addColumn('nama_lab', function ($row) {
-                    return $row->lab->nama_lab . ' (' . $row->lab->kode_lab . ')';
-                })
-                ->addColumn('keperluan', function ($row) {
-                    return $row->tujuan;
-                })
-                ->addColumn('waktu_mulai', function ($row) {
-                    return $row->waktu_mulai->format('d-m-Y H:i');
-                })
-                ->addColumn('waktu_selesai', function ($row) {
-                    return $row->waktu_selesai->format('d-m-Y H:i');
-                })
-                ->addColumn('status', function ($row) {
-                    if ($row->status == 'pending_plp') {
-                        return '<span class="badge bg-warning">Menunggu PLP</span>';
-                    } elseif ($row->status == 'pending_kalab') {
-                        return '<span class="badge bg-info">Menunggu Kalab</span>';
-                    } elseif ($row->status == 'disetujui') {
-                        return '<span class="badge bg-success">Disetujui</span>';
-                    } elseif ($row->status == 'ditolak') {
-                        return '<span class="badge bg-danger">Ditolak</span>';
-                    } elseif ($row->status == 'kadaluarsa') {
-                        return '<span class="badge bg-secondary">Kadaluarsa</span>';
-                    } elseif ($row->status == 'dibatalkan') {
-                        return '<span class="badge bg-danger">Dibatalkan Sistem</span>';
-                    } elseif ($row->status == 'dibatalkan_mahasiswa') {
-                        return '<span class="badge bg-danger">Dibatalkan Mahasiswa</span>';
+                ->filter(function ($builder) use ($request) {
+                    $keyword = trim((string) data_get($request->input('search'), 'value', ''));
+                    if ($keyword === '') {
+                        return;
                     }
 
-                    return '<span class="badge bg-secondary">' . e((string) $row->status) . '</span>';
+                    $like = '%' . $keyword . '%';
+                    $builder->where(function ($sub) use ($like) {
+                        $sub->where('tujuan', 'like', $like)
+                            ->orWhere('status', 'like', $like)
+                            ->orWhereHas('mahasiswa', function ($mq) use ($like) {
+                                $mq->where('nama_asli', 'like', $like)
+                                    ->orWhere('nrp', 'like', $like)
+                                    ->orWhere('email', 'like', $like);
+                            })
+                            ->orWhereHas('lab', function ($lq) use ($like) {
+                                $lq->where('nama_lab', 'like', $like)
+                                    ->orWhere('kode_lab', 'like', $like);
+                            });
+                    });
                 })
-                ->addColumn('action', function ($pinjam) {
-                    return '<a href="javascript:void(0)" class="btn btn-sm btn-info detailData" data-id="' . (int) $pinjam->id . '">Detail</a>';
+                ->addColumn('mahasiswa', function (PeminjamanLab $row) {
+                    $nama = $row->mahasiswa?->nama_asli ?? '-';
+                    $nrp = $row->mahasiswa?->nrp ?? '-';
+
+                    $words = preg_split('/\s+/', trim((string) $nama)) ?: [];
+                    $initials = mb_strtoupper(mb_substr($words[0] ?? 'M', 0, 1));
+                    if (count($words) > 1) {
+                        $initials .= mb_strtoupper(mb_substr($words[1], 0, 1));
+                    }
+
+                    return '<div class="d-flex align-items-center gap-2 min-w-0 w-100">' .
+                        '<span class="admin-loan-avatar flex-shrink-0" aria-hidden="true">' . e($initials) . '</span>' .
+                        '<div class="min-w-0 flex-grow-1">' .
+                            '<div class="fw-bold text-wrap lh-sm">' . e($nama) . '</div>' .
+                            '<small class="text-muted d-block text-break mt-1">NRP: ' . e($nrp) . '</small>' .
+                        '</div>' .
+                    '</div>';
                 })
-                ->rawColumns(['mahasiswa', 'status', 'action'])
+                ->addColumn('lab_keperluan', function (PeminjamanLab $row) {
+                    $labName = $row->lab?->nama_lab ?? '-';
+                    $labCode = $row->lab?->kode_lab ? ' (' . $row->lab->kode_lab . ')' : '';
+                    $tujuan = $row->tujuan ?? '-';
+
+                    return '<div class="admin-loan-cell-val">' .
+                        '<span class="loan-badge is-primary mb-1">' . e($labName . $labCode) . '</span>' .
+                        '<div class="small text-muted admin-tujuan-text" title="' . e($tujuan) . '">' . e($tujuan) . '</div>' .
+                    '</div>';
+                })
+                ->addColumn('jadwal', function (PeminjamanLab $row) {
+                    $mulai = $row->waktu_mulai
+                        ? $row->waktu_mulai->copy()->setTimezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y, H:i')
+                        : '-';
+                    $selesai = $row->waktu_selesai
+                        ? $row->waktu_selesai->copy()->setTimezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y, H:i')
+                        : '-';
+
+                    return '<div class="admin-loan-cell-val">' .
+                        '<div class="fw-semibold small"><i class="bi bi-play-circle text-success me-1"></i>' . e($mulai) . '</div>' .
+                        '<small class="text-muted d-block mt-1"><i class="bi bi-stop-circle text-danger me-1"></i>' . e($selesai) . '</small>' .
+                    '</div>';
+                })
+                ->addColumn('status', function (PeminjamanLab $row) {
+                    return '<div class="admin-loan-cell-val">' . $this->formatStatusBadge($row->status, true) . '</div>';
+                })
+                ->addColumn('diajukan', function (PeminjamanLab $row) {
+                    if (!$row->created_at) {
+                        return '<div class="admin-loan-cell-val"><span class="text-muted">-</span></div>';
+                    }
+                    $createdWib = $row->created_at->copy()->setTimezone('Asia/Jakarta');
+
+                    return '<div class="admin-loan-cell-val">' .
+                        '<div class="fw-semibold small">' . e($createdWib->locale('id')->translatedFormat('d M Y')) . '</div>' .
+                        '<small class="text-muted d-block mt-1">' . e($createdWib->format('H:i')) . ' WIB</small>' .
+                    '</div>';
+                })
+                ->addColumn('action', function (PeminjamanLab $pinjam) {
+                    $pinjamId = (int) $pinjam->id;
+                    $canPrint = in_array($pinjam->status, ['disetujui', 'selesai', 'kadaluarsa'], true)
+                        && !empty($pinjam->ttd_mahasiswa_file)
+                        && !empty($pinjam->ttd_plp_file)
+                        && !empty($pinjam->ttd_kalab_file);
+
+                    $buttons = '<div class="loan-action-group">';
+                    $buttons .= '<button type="button" class="btn btn-sm btn-outline-primary loan-action-btn detailData" data-id="' . $pinjamId . '" title="Lihat Detail Peminjaman"><i class="bi bi-eye"></i><span>Detail</span></button>';
+
+                    if ($canPrint) {
+                        $buttons .= '<a href="' . e(route('peminjaman.cetak', $pinjamId)) . '" target="_blank" class="btn btn-sm btn-outline-danger loan-action-btn" title="Cetak Surat Izin PDF"><i class="bi bi-file-earmark-pdf"></i><span>PDF</span></a>';
+                    }
+
+                    $buttons .= '</div>';
+
+                    return $buttons;
+                })
+                ->rawColumns(['mahasiswa', 'lab_keperluan', 'jadwal', 'status', 'diajukan', 'action'])
+                ->with(['stats' => $stats])
                 ->make(true);
         }
 
-        return view('pages.peminjaman.admin_index', compact('title', 'students'));
+        return view('pages.peminjaman.admin_index', compact('title', 'students', 'labs', 'stats'));
     }
 
     // Export PDF Semua Peminjaman (Admin)
     public function exportAdminPdf(Request $request)
     {
-        $query = PeminjamanLab::with(['mahasiswa', 'lab'])
-            ->whereIn('status', ['disetujui', 'kadaluarsa'])
-            ->orderBy('created_at', 'desc');
+        [$peminjamans, $selectedStudent, $selectedLab, $filterSummary] = $this->resolveAdminExportData($request);
 
-        $selectedStudent = null;
-        if ($request->filled('mahasiswa_id')) {
-            $query->where('mahasiswa_id', $request->mahasiswa_id);
-            $selectedStudent = User::find($request->mahasiswa_id);
-        }
-
-        $peminjamans = $query->get();
-
-        $pdf = Pdf::loadView('pages.peminjaman.export_pdf_admin', compact('peminjamans', 'selectedStudent'))
+        $pdf = Pdf::loadView('pages.peminjaman.export_pdf_admin', compact(
+            'peminjamans',
+            'selectedStudent',
+            'selectedLab',
+            'filterSummary'
+        ))
             ->setOption('isRemoteEnabled', false)
             ->setPaper('a4', 'landscape');
 
-        $cleanName = $selectedStudent ? '_' . str_replace(' ', '_', $selectedStudent->nama_asli) : '_Semua';
-        $namaFile = ExcelSecurity::safeFileName('Rekap_Peminjaman_Lab' . $cleanName . '_' . date('Ymd_His'), 'pdf');
+        $cleanSuffix = $selectedStudent
+            ? '_' . str_replace(' ', '_', $selectedStudent->nama_asli)
+            : ($selectedLab ? '_' . str_replace(' ', '_', $selectedLab->kode_lab ?: $selectedLab->nama_lab) : '_Semua');
+        $namaFile = ExcelSecurity::safeFileName('Rekap_Peminjaman_Lab' . $cleanSuffix . '_' . date('Ymd_His'), 'pdf');
 
         return $pdf->stream($namaFile);
     }
@@ -105,17 +199,7 @@ class PeminjamanController extends Controller
     // Export Excel Semua Peminjaman (Admin)
     public function exportAdminExcel(Request $request)
     {
-        $query = PeminjamanLab::with(['mahasiswa', 'lab'])
-            ->whereIn('status', ['disetujui', 'kadaluarsa'])
-            ->orderBy('created_at', 'desc');
-
-        $selectedStudent = null;
-        if ($request->filled('mahasiswa_id')) {
-            $query->where('mahasiswa_id', $request->mahasiswa_id);
-            $selectedStudent = User::find($request->mahasiswa_id);
-        }
-
-        $peminjamans = $query->get();
+        [$peminjamans, $selectedStudent, $selectedLab, $filterSummary] = $this->resolveAdminExportData($request);
 
         $rows = [];
 
@@ -126,20 +210,9 @@ class PeminjamanController extends Controller
         $rows[] = ['<center>Jl. Raya Lenteng KM.2 Batuan Kabupaten Sumenep | Telepon: 032867419, WA: 081394646263 | Laman: https://www.pens.ac.id</center>'];
         $rows[] = [''];
         $rows[] = ['<center><b>DAFTAR PEMINJAMAN LABORATORIUM</b></center>'];
-        $rows[] = ['<center>Status: Disetujui & Kadaluarsa</center>'];
-
-        if ($selectedStudent) {
-            $filterLabel = 'Filter Mahasiswa: '
-                . ExcelSecurity::sanitizeFormula($selectedStudent->nama_asli ?? '-')
-                . ' (NRP: '
-                . ExcelSecurity::sanitizeFormula($selectedStudent->nrp ?? '-')
-                . ')';
-            $rows[] = ['<center><b>' . ExcelSecurity::rawCell($filterLabel) . '</b></center>'];
-        } else {
-            $rows[] = ['<center><b>Filter: Semua Mahasiswa</b></center>'];
-        }
-
-        $rows[] = ['<center>Waktu Cetak: ' . Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB</center>'];
+        $rows[] = ['<center>Status: Disetujui, Selesai & Kadaluarsa</center>'];
+        $rows[] = ['<center><b>' . ExcelSecurity::rawCell($filterSummary) . '</b></center>'];
+        $rows[] = ['<center>Waktu Cetak: ' . Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('d F Y, H:i') . ' WIB</center>'];
         $rows[] = [''];
 
         // Table Header (Kolom status ditiadakan sesuai instruksi user)
@@ -155,7 +228,7 @@ class PeminjamanController extends Controller
 
         if ($peminjamans->isEmpty()) {
             $rows[] = [
-                '<style border="thin"><center>Tidak ada data peminjaman (Disetujui & Kadaluarsa)</center></style>',
+                '<style border="thin"><center>Tidak ada data peminjaman (Disetujui, Selesai & Kadaluarsa)</center></style>',
                 '<style border="thin"></style>',
                 '<style border="thin"></style>',
                 '<style border="thin"></style>',
@@ -192,7 +265,7 @@ class PeminjamanController extends Controller
             ->mergeCells('A9:G9');
 
         if ($peminjamans->isEmpty()) {
-            $xlsx->mergeCells('A11:G11');
+            $xlsx->mergeCells('A12:G12');
         }
 
         $xlsx->setColWidth(1, 6)
@@ -203,8 +276,10 @@ class PeminjamanController extends Controller
             ->setColWidth(6, 20)
             ->setColWidth(7, 20);
 
-        $cleanName = $selectedStudent ? '_' . str_replace(' ', '_', $selectedStudent->nama_asli) : '_Semua';
-        $fileName = ExcelSecurity::safeFileName('Rekap_Peminjaman_Lab' . $cleanName . '_' . date('Ymd_His'), 'xlsx');
+        $cleanSuffix = $selectedStudent
+            ? '_' . str_replace(' ', '_', $selectedStudent->nama_asli)
+            : ($selectedLab ? '_' . str_replace(' ', '_', $selectedLab->kode_lab ?: $selectedLab->nama_lab) : '_Semua');
+        $fileName = ExcelSecurity::safeFileName('Rekap_Peminjaman_Lab' . $cleanSuffix . '_' . date('Ymd_His'), 'xlsx');
 
         return response((string) $xlsx, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -213,16 +288,74 @@ class PeminjamanController extends Controller
         ]);
     }
 
-    private function formatStatusBadge(?string $status): string
+    private function buildAdminLoanStats(): array
+    {
+        return [
+            'total' => PeminjamanLab::count(),
+            'pending' => PeminjamanLab::whereIn('status', ['pending_plp', 'pending_kalab'])->count(),
+            'approved' => PeminjamanLab::whereIn('status', ['disetujui', 'selesai'])->count(),
+            'history' => PeminjamanLab::whereIn('status', ['kadaluarsa', 'ditolak', 'dibatalkan', 'dibatalkan_mahasiswa'])->count(),
+        ];
+    }
+
+    private function resolveAdminExportData(Request $request): array
+    {
+        $query = PeminjamanLab::with(['mahasiswa', 'lab'])
+            ->whereIn('status', ['disetujui', 'selesai', 'kadaluarsa'])
+            ->orderByDesc('created_at');
+
+        $selectedStudent = null;
+        $selectedLab = null;
+        $parts = [];
+
+        if ($request->filled('mahasiswa_id')) {
+            $query->where('mahasiswa_id', (int) $request->input('mahasiswa_id'));
+            $selectedStudent = User::find((int) $request->input('mahasiswa_id'));
+            if ($selectedStudent) {
+                $parts[] = 'Mahasiswa: '
+                    . ExcelSecurity::sanitizeFormula($selectedStudent->nama_asli ?? '-')
+                    . ' (NRP: '
+                    . ExcelSecurity::sanitizeFormula($selectedStudent->nrp ?? '-')
+                    . ')';
+            }
+        }
+
+        if ($request->filled('lab_id')) {
+            $query->where('lab_id', (int) $request->input('lab_id'));
+            $selectedLab = Lab::find((int) $request->input('lab_id'));
+            if ($selectedLab) {
+                $parts[] = 'Lab: ' . ExcelSecurity::sanitizeFormula($selectedLab->nama_lab ?? '-');
+            }
+        }
+
+        if ($request->filled('tanggal_mulai')) {
+            $query->whereDate('waktu_mulai', '>=', $request->input('tanggal_mulai'));
+            $parts[] = 'Mulai: ' . ExcelSecurity::sanitizeFormula((string) $request->input('tanggal_mulai'));
+        }
+
+        if ($request->filled('tanggal_selesai')) {
+            $query->whereDate('waktu_mulai', '<=', $request->input('tanggal_selesai'));
+            $parts[] = 'Selesai: ' . ExcelSecurity::sanitizeFormula((string) $request->input('tanggal_selesai'));
+        }
+
+        $filterSummary = !empty($parts)
+            ? 'Filter — ' . implode(' | ', $parts)
+            : 'Filter: Semua Mahasiswa & Laboratorium';
+
+        return [$query->get(), $selectedStudent, $selectedLab, $filterSummary];
+    }
+
+    private function formatStatusBadge(?string $status, bool $isAdminContext = false): string
     {
         return match ($status) {
             'pending_plp' => '<span class="loan-badge is-warning"><i class="bi bi-hourglass-split"></i> Menunggu PLP</span>',
             'pending_kalab' => '<span class="loan-badge is-info"><i class="bi bi-clock-history"></i> Menunggu Kalab</span>',
             'disetujui' => '<span class="loan-badge is-success"><i class="bi bi-check-circle-fill"></i> Disetujui</span>',
+            'selesai' => '<span class="loan-badge is-info"><i class="bi bi-check-all"></i> Selesai</span>',
             'ditolak' => '<span class="loan-badge is-danger"><i class="bi bi-x-circle-fill"></i> Ditolak</span>',
             'kadaluarsa' => '<span class="loan-badge is-secondary"><i class="bi bi-calendar-x"></i> Kadaluarsa</span>',
             'dibatalkan' => '<span class="loan-badge is-danger"><i class="bi bi-slash-circle"></i> Dibatalkan Sistem</span>',
-            'dibatalkan_mahasiswa' => '<span class="loan-badge is-secondary"><i class="bi bi-dash-circle"></i> Dibatalkan Anda</span>',
+            'dibatalkan_mahasiswa' => '<span class="loan-badge is-secondary"><i class="bi bi-dash-circle"></i> ' . ($isAdminContext ? 'Dibatalkan Mahasiswa' : 'Dibatalkan Anda') . '</span>',
             default => '<span class="loan-badge is-secondary">' . e((string) $status) . '</span>',
         };
     }
@@ -329,23 +462,27 @@ class PeminjamanController extends Controller
 
         $plpName = optional($peminjaman->labManager?->plp)->full_name ?: optional($peminjaman->labManager?->plp)->nama_asli ?: '-';
         $kalabName = optional($peminjaman->labManager?->kalab)->full_name ?: optional($peminjaman->labManager?->kalab)->nama_asli ?: '-';
-        $tglTtdPlp = $peminjaman->tgl_ttd_plp ? $peminjaman->tgl_ttd_plp->format('d M Y, H:i') : '-';
-        $tglTtdKalab = $peminjaman->tgl_ttd_kalab ? $peminjaman->tgl_ttd_kalab->format('d M Y, H:i') : '-';
-        $canPrint = in_array($peminjaman->status, ['disetujui', 'kadaluarsa'], true)
+        $tglTtdPlp = $peminjaman->tgl_ttd_plp ? $peminjaman->tgl_ttd_plp->copy()->setTimezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '-';
+        $tglTtdKalab = $peminjaman->tgl_ttd_kalab ? $peminjaman->tgl_ttd_kalab->copy()->setTimezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '-';
+        $canPrint = in_array($peminjaman->status, ['disetujui', 'selesai', 'kadaluarsa'], true)
             && !empty($peminjaman->ttd_mahasiswa_file)
             && !empty($peminjaman->ttd_plp_file)
             && !empty($peminjaman->ttd_kalab_file);
+        $isAdminViewer = Auth::user()?->role?->slug === 'admin';
 
         return response()->json([
             'success' => true,
             'data' => [
                 'id' => $peminjaman->id,
+                'mahasiswa_nama' => $peminjaman->mahasiswa?->nama_asli ?? '-',
+                'mahasiswa_nrp' => $peminjaman->mahasiswa?->nrp ?? '-',
+                'mahasiswa_email' => $peminjaman->mahasiswa?->email ?? '-',
                 'nama_lab' => $peminjaman->lab?->nama_lab ?? '-',
                 'kode_lab' => $peminjaman->lab?->kode_lab ?? '-',
                 'lokasi_lab' => $peminjaman->lab?->lokasi ?? '-',
                 'tujuan' => $peminjaman->tujuan ?? '-',
-                'waktu_mulai' => $peminjaman->waktu_mulai ? $peminjaman->waktu_mulai->format('d M Y, H:i') : '-',
-                'waktu_selesai' => $peminjaman->waktu_selesai ? $peminjaman->waktu_selesai->format('d M Y, H:i') : '-',
+                'waktu_mulai' => $peminjaman->waktu_mulai ? $peminjaman->waktu_mulai->copy()->setTimezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '-',
+                'waktu_selesai' => $peminjaman->waktu_selesai ? $peminjaman->waktu_selesai->copy()->setTimezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '-',
                 'plp' => $plpName,
                 'tgl_ttd_plp' => $tglTtdPlp,
                 'tg_ttd_plp' => $tglTtdPlp,
@@ -355,12 +492,13 @@ class PeminjamanController extends Controller
                 'catatan_tolak' => $peminjaman->catatan_tolak ?? '',
                 'penolak' => $penolak ? 'Ditolak oleh ' . $penolak : '',
                 'status' => $peminjaman->status,
-                'status_badge' => $this->formatStatusBadge($peminjaman->status),
+                'status_badge' => $this->formatStatusBadge($peminjaman->status, $isAdminViewer),
                 'can_print' => $canPrint,
+                'cetak_url' => $canPrint ? route('peminjaman.cetak', $peminjaman->id) : null,
                 'ttd_mahasiswa_file' => $peminjaman->ttd_mahasiswa_file,
                 'ttd_plp_file' => $peminjaman->ttd_plp_file,
                 'ttd_kalab_file' => $peminjaman->ttd_kalab_file,
-                'created_at' => $peminjaman->created_at ? $peminjaman->created_at->format('d M Y, H:i') : '-',
+                'created_at' => $peminjaman->created_at ? $peminjaman->created_at->copy()->setTimezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '-',
             ],
         ], 200);
     }
