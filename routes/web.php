@@ -318,6 +318,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/inventaris/import', [InventarisBarangController::class, 'import'])
             ->middleware('throttle:excel-import')
             ->name('inventaris.import');
+        Route::post('/inventaris/undo-import', [InventarisBarangController::class, 'undoLastImport'])->name('inventaris.undo-import');
+        Route::post('/inventaris/dismiss-import', [InventarisBarangController::class, 'dismissLastImport'])->name('inventaris.dismiss-import');
+        Route::delete('/inventaris/bulk-destroy', [InventarisBarangController::class, 'bulkDestroy'])->name('inventaris.bulk-destroy');
         Route::get('/inventaris/template', [InventarisBarangController::class, 'downloadTemplate'])->name('inventaris.template');
         Route::get('/inventaris/{id}/detail', [InventarisBarangController::class, 'show'])->name('inventaris.show');
         Route::put('/inventaris/{id}', [InventarisBarangController::class, 'update'])->name('inventaris.update');
@@ -329,10 +332,13 @@ Route::middleware('auth')->group(function () {
     // ---------------------------------------------------------
     Route::middleware('role:plp,dosen,admin')->group(function () {
         Route::get('/inventaris-ruangan', [InventarisRuanganController::class, 'index'])->name('inventaris-ruangan.index');
+        Route::delete('/inventaris-ruangan/bulk-destroy', [InventarisRuanganController::class, 'bulkDestroy'])->name('inventaris-ruangan.bulk-destroy');
+        Route::post('/inventaris-ruangan/bulk-pinjam', [InventarisRuanganController::class, 'bulkTogglePinjam'])->name('inventaris-ruangan.bulk-pinjam');
+        Route::get('/inventaris-ruangan/export-pdf/{lab_id}', [InventarisRuanganController::class, 'exportPdf'])->name('inventaris-ruangan.export-pdf');
         Route::get('/inventaris-ruangan/{id}/detail', [InventarisRuanganController::class, 'show'])->name('inventaris-ruangan.show');
+        Route::post('/inventaris-ruangan/{id}/split-kondisi', [InventarisRuanganController::class, 'splitKondisi'])->name('inventaris-ruangan.split-kondisi');
         Route::post('/inventaris-ruangan', [InventarisRuanganController::class, 'store'])->name('inventaris-ruangan.store');
         Route::put('/inventaris-ruangan/{id}', [InventarisRuanganController::class, 'update'])->name('inventaris-ruangan.update');
         Route::delete('/inventaris-ruangan/{id}', [InventarisRuanganController::class, 'destroy'])->name('inventaris-ruangan.destroy');
-        Route::get('/inventaris-ruangan/export-pdf/{lab_id}', [InventarisRuanganController::class, 'exportPdf'])->name('inventaris-ruangan.export-pdf');
     });
 });

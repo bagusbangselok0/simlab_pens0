@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\InventarisBarang;
 use App\Models\InventarisRuangan;
 use App\Models\Lab;
 use App\Models\LabManager;
+use App\Models\PeminjamanAlat;
+use App\Models\PeminjamanAlatDetail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -251,5 +254,281 @@ class InventarisRuanganTest extends TestCase
     {
         $response = $this->actingAs($this->mahasiswa)->get(route('inventaris-ruangan.index'));
         $response->assertStatus(403);
+    }
+
+    public function test_can_store_more_than_fifteen_nups_without_truncation_error(): void
+    {
+        $masters = collect(range(1, 20))->map(fn ($nup) => InventarisBarang::create([
+            'kode_barang' => '3100102001',
+            'nup' => (string) $nup,
+            'nama_barang' => 'PC Desktop',
+            'merk' => 'Dell',
+            'tipe' => 'OptiPlex',
+        ]));
+
+        $response = $this->actingAs($this->plp)->post(route('inventaris-ruangan.store'), [
+            'lab_id' => $this->lab->id,
+            'inventaris_barang_ids' => $masters->pluck('id')->all(),
+            'jumlah' => 20,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+            'is_bisa_dipinjam' => '1',
+        ]);
+
+        $response->assertRedirect(route('inventaris-ruangan.index', ['lab_id' => $this->lab->id]));
+        $row = InventarisRuangan::where('lab_id', $this->lab->id)
+            ->where('kode_barang', '3100102001')
+            ->firstOrFail();
+
+        $this->assertEquals(20, $row->jumlah);
+        $this->assertGreaterThan(50, strlen((string) $row->nup));
+        $this->assertEquals('1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20', $row->nup);
+    }
+
+    public function test_cannot_duplicate_already_assigned_nup_into_another_lab_via_auto_merge(): void
+    {
+        $labB = Lab::create([
+            'nama_lab' => 'Lab 202',
+            'kode_lab' => 'L - 202',
+            'lokasi' => 'Gedung A Lantai 2',
+        ]);
+
+        $master1 = InventarisBarang::create([
+            'kode_barang' => '3050204009',
+            'nup' => '1',
+            'nama_barang' => 'Osiloskop Digital',
+            'merk' => 'Rigol',
+            'tipe' => 'DS1054Z',
+            'tgl_perolehan' => '2023-01-10',
+        ]);
+        $master2 = InventarisBarang::create([
+            'kode_barang' => '3050204009',
+            'nup' => '2',
+            'nama_barang' => 'Osiloskop Digital',
+            'merk' => 'Rigol',
+            'tipe' => 'DS1054Z',
+            'tgl_perolehan' => '2023-01-10',
+        ]);
+
+        InventarisRuangan::create([
+            'lab_id' => $this->lab->id,
+            'inventaris_barang_id' => $master1->id,
+            'kode_barang' => '3050204009',
+            'nup' => '1',
+            'nama_barang' => 'Osiloskop Digital',
+            'spesifikasi_merk_tipe' => 'Rigol - DS1054Z',
+            'tahun_perolehan' => 2023,
+            'jumlah' => 1,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+        ]);
+
+        InventarisRuangan::create([
+            'lab_id' => $labB->id,
+            'inventaris_barang_id' => $master2->id,
+            'kode_barang' => '3050204009',
+            'nup' => '2',
+            'nama_barang' => 'Osiloskop Digital',
+            'spesifikasi_merk_tipe' => 'Rigol - DS1054Z',
+            'tahun_perolehan' => 2023,
+            'jumlah' => 1,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+        ]);
+
+        $response = $this->actingAs($this->admin)->post(route('inventaris-ruangan.store'), [
+            'lab_id' => $this->lab->id,
+            'inventaris_barang_ids' => [$master2->id],
+            'jumlah' => 1,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+        ]);
+
+        $response->assertSessionHasErrors(['inventaris_barang_ids']);
+        $this->assertDatabaseHas('inventaris_ruangans', [
+            'lab_id' => $this->lab->id,
+            'nup' => '1',
+            'jumlah' => 1,
+        ]);
+    }
+
+    public function test_updating_condition_auto_merges_into_existing_same_condition_row(): void
+    {
+        $master1 = InventarisBarang::create([
+            'kode_barang' => '3030101040',
+            'nup' => '1',
+            'nama_barang' => 'Multimeter',
+            'merk' => 'Fluke',
+            'tipe' => '117',
+            'tgl_perolehan' => '2022-05-01',
+        ]);
+        $master2 = InventarisBarang::create([
+            'kode_barang' => '3030101040',
+            'nup' => '2',
+            'nama_barang' => 'Multimeter',
+            'merk' => 'Fluke',
+            'tipe' => '117',
+            'tgl_perolehan' => '2022-05-01',
+        ]);
+
+        $rowBaik = InventarisRuangan::create([
+            'lab_id' => $this->lab->id,
+            'inventaris_barang_id' => $master1->id,
+            'kode_barang' => '3030101040',
+            'nup' => '1',
+            'nama_barang' => 'Multimeter',
+            'spesifikasi_merk_tipe' => 'Fluke - 117',
+            'tahun_perolehan' => 2022,
+            'jumlah' => 1,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+        ]);
+
+        $rowRusak = InventarisRuangan::create([
+            'lab_id' => $this->lab->id,
+            'inventaris_barang_id' => $master2->id,
+            'kode_barang' => '3030101040',
+            'nup' => '2',
+            'nama_barang' => 'Multimeter',
+            'spesifikasi_merk_tipe' => 'Fluke - 117',
+            'tahun_perolehan' => 2022,
+            'jumlah' => 1,
+            'satuan' => 'Unit',
+            'kondisi' => 'rusak_ringan',
+        ]);
+
+        $response = $this->actingAs($this->plp)->put(route('inventaris-ruangan.update', $rowRusak->id), [
+            'inventaris_barang_ids' => [$master2->id],
+            'jumlah' => 1,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+            'is_bisa_dipinjam' => '1',
+        ]);
+
+        $response->assertRedirect(route('inventaris-ruangan.index', ['lab_id' => $this->lab->id]));
+        $this->assertDatabaseMissing('inventaris_ruangans', ['id' => $rowRusak->id]);
+        $this->assertDatabaseHas('inventaris_ruangans', [
+            'id' => $rowBaik->id,
+            'nup' => '1, 2',
+            'jumlah' => 2,
+            'kondisi' => 'baik',
+        ]);
+    }
+
+    public function test_can_split_partial_nups_to_different_condition(): void
+    {
+        $rowBaik = InventarisRuangan::create([
+            'lab_id' => $this->lab->id,
+            'kode_barang' => '3030101050',
+            'nup' => '1, 2, 3',
+            'nama_barang' => 'Switch Manageable',
+            'spesifikasi_merk_tipe' => 'Mikrotik - CSS326',
+            'tahun_perolehan' => 2023,
+            'jumlah' => 3,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+            'is_bisa_dipinjam' => true,
+        ]);
+
+        $response = $this->actingAs($this->plp)
+            ->postJson(route('inventaris-ruangan.split-kondisi', $rowBaik->id), [
+                'split_nups' => ['3'],
+                'target_kondisi' => 'rusak_ringan',
+                'is_bisa_dipinjam' => false,
+                'keterangan' => 'Port 5 mati',
+            ]);
+
+        $response->assertStatus(200);
+
+        $this->assertDatabaseHas('inventaris_ruangans', [
+            'id' => $rowBaik->id,
+            'nup' => '1, 2',
+            'jumlah' => 2,
+            'kondisi' => 'baik',
+        ]);
+
+        $this->assertDatabaseHas('inventaris_ruangans', [
+            'lab_id' => $this->lab->id,
+            'kode_barang' => '3030101050',
+            'nup' => '3',
+            'jumlah' => 1,
+            'kondisi' => 'rusak_ringan',
+            'is_bisa_dipinjam' => false,
+            'keterangan' => 'Port 5 mati',
+        ]);
+    }
+
+    public function test_cannot_delete_dir_item_with_active_tool_loan(): void
+    {
+        $item = InventarisRuangan::create([
+            'lab_id' => $this->lab->id,
+            'kode_barang' => '3030101060',
+            'nup' => '1',
+            'nama_barang' => 'Proyektor',
+            'jumlah' => 1,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+            'is_bisa_dipinjam' => true,
+        ]);
+
+        $loan = PeminjamanAlat::create([
+            'kode_peminjaman' => 'PA-TEST-001',
+            'mahasiswa_id' => $this->mahasiswa->id,
+            'lab_id' => $this->lab->id,
+            'keperluan' => 'Presentasi TA',
+            'waktu_pinjam' => now(),
+            'rencana_kembali' => now()->addDays(1),
+            'status' => 'sedang_dipinjam',
+        ]);
+
+        PeminjamanAlatDetail::create([
+            'peminjaman_alat_id' => $loan->id,
+            'inventaris_ruangan_id' => $item->id,
+            'nama_alat' => 'Proyektor',
+            'nup' => '1',
+            'jumlah' => 1,
+            'satuan' => 'Unit',
+        ]);
+
+        $response = $this->actingAs($this->plp)->deleteJson(route('inventaris-ruangan.destroy', $item->id));
+        $response->assertStatus(422);
+
+        $this->assertDatabaseHas('inventaris_ruangans', ['id' => $item->id]);
+    }
+
+    public function test_can_bulk_delete_and_bulk_toggle_pinjam_dir_items(): void
+    {
+        $item1 = InventarisRuangan::create([
+            'lab_id' => $this->lab->id,
+            'nama_barang' => 'Kabel HDMI',
+            'jumlah' => 2,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+            'is_bisa_dipinjam' => false,
+        ]);
+
+        $item2 = InventarisRuangan::create([
+            'lab_id' => $this->lab->id,
+            'nama_barang' => 'Mouse USB',
+            'jumlah' => 5,
+            'satuan' => 'Unit',
+            'kondisi' => 'baik',
+            'is_bisa_dipinjam' => false,
+        ]);
+
+        $toggleResponse = $this->actingAs($this->plp)->postJson(route('inventaris-ruangan.bulk-pinjam'), [
+            'ids' => [$item1->id, $item2->id],
+            'is_bisa_dipinjam' => true,
+        ]);
+        $toggleResponse->assertStatus(200);
+        $this->assertTrue((bool) $item1->fresh()->is_bisa_dipinjam);
+        $this->assertTrue((bool) $item2->fresh()->is_bisa_dipinjam);
+
+        $deleteResponse = $this->actingAs($this->plp)->deleteJson(route('inventaris-ruangan.bulk-destroy'), [
+            'ids' => [$item1->id, $item2->id],
+        ]);
+        $deleteResponse->assertStatus(200);
+        $this->assertDatabaseMissing('inventaris_ruangans', ['id' => $item1->id]);
+        $this->assertDatabaseMissing('inventaris_ruangans', ['id' => $item2->id]);
     }
 }

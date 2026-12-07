@@ -11,6 +11,8 @@ use App\Support\SecurityAudit;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Shuchkin\SimpleXLSX;
@@ -58,16 +60,26 @@ class InventarisBarangController extends Controller
                 });
         };
 
+        // Ambil info batch import terakhir untuk user ini (maks 12 jam)
+        $lastImport = $this->resolveActiveLastImport((int) $user->id);
+        $lastImportIds = $lastImport['all_ids'] ?? [];
+
         // Handle AJAX DataTables request
         if ($request->ajax()) {
             $query = InventarisBarang::with('inventarisRuangan.lab');
 
-            // Filter status penempatan (unassigned / assigned)
+            // Filter status penempatan (unassigned / assigned / last_import)
             if ($request->filled('status') && $request->status !== '') {
                 if ($request->status === 'unassigned') {
                     $query->whereNotExists($subQueryAssigned);
                 } elseif ($request->status === 'assigned') {
                     $query->whereExists($subQueryAssigned);
+                } elseif ($request->status === 'last_import') {
+                    if (empty($lastImportIds)) {
+                        $query->whereRaw('1 = 0');
+                    } else {
+                        $query->whereIn('id', $lastImportIds);
+                    }
                 }
             }
 
@@ -103,6 +115,7 @@ class InventarisBarangController extends Controller
                 'total_item' => $totalItems,
                 'unassigned' => $totalItems - $assignedCount,
                 'assigned' => $assignedCount,
+                'last_import_count' => $lastImport['active_count'] ?? 0,
             ];
 
             if (!$request->filled('order')) {
@@ -110,6 +123,10 @@ class InventarisBarangController extends Controller
             }
 
             return DataTables::of($query)
+                ->addColumn('checkbox_select', function (InventarisBarang $item) {
+                    $hasDir = $item->assigned_dir ? '1' : '0';
+                    return '<input type="checkbox" class="form-check-input inv-row-check" value="' . (int) $item->id . '" data-id="' . (int) $item->id . '" data-dir="' . $hasDir . '" aria-label="Pilih ' . e($item->nama_barang) . '">';
+                })
                 ->addColumn('kode_nup_display', function (InventarisBarang $item) {
                     $kode = $item->kode_barang
                         ? '<span class="font-monospace fw-bold">' . e($item->kode_barang) . '</span>'
@@ -119,12 +136,18 @@ class InventarisBarangController extends Controller
                     return '<div class="inv-cell-val">' . $kode . $nup . '</div>';
                 })
                 ->addColumn('barang_display', function (InventarisBarang $item) {
+                    $hasDir = $item->assigned_dir ? '1' : '0';
                     $nama = '<div class="fw-bold text-wrap lh-sm">' . e($item->nama_barang) . '</div>';
                     $merkTipe = $item->merk_tipe && $item->merk_tipe !== '-'
                         ? '<small class="text-muted d-block mt-1">' . e($item->merk_tipe) . '</small>'
                         : '';
 
-                    return '<div class="inv-cell-val">' . $nama . $merkTipe . '</div>';
+                    $mobileCheckbox = '<input type="checkbox" class="form-check-input inv-row-check d-md-none mt-1 flex-shrink-0" value="' . (int) $item->id . '" data-id="' . (int) $item->id . '" data-dir="' . $hasDir . '" aria-label="Pilih ' . e($item->nama_barang) . '">';
+
+                    return '<div class="d-flex align-items-start gap-2 min-w-0">' .
+                        $mobileCheckbox .
+                        '<div class="inv-cell-val flex-grow-1">' . $nama . $merkTipe . '</div>' .
+                    '</div>';
                 })
                 ->addColumn('jenis_dana_display', function (InventarisBarang $item) {
                     $jenis = $item->jenis_barang === 'barang_habis_pakai'
@@ -181,7 +204,7 @@ class InventarisBarangController extends Controller
 
                     return '<div class="loan-action-group">' . implode('', $buttons) . '</div>';
                 })
-                ->rawColumns(['kode_nup_display', 'barang_display', 'jenis_dana_display', 'tanggal_display', 'status_dir', 'action'])
+                ->rawColumns(['checkbox_select', 'kode_nup_display', 'barang_display', 'jenis_dana_display', 'tanggal_display', 'status_dir', 'action'])
                 ->with(['stats' => $stats])
                 ->make(true);
         }
@@ -193,10 +216,11 @@ class InventarisBarangController extends Controller
             'total_item' => $totalItems,
             'unassigned' => $totalItems - $assignedCount,
             'assigned' => $assignedCount,
+            'last_import_count' => $lastImport['active_count'] ?? 0,
         ];
 
         $title = 'Master Data Inventaris';
-        return view('pages.inventaris_barang.index', compact('title', 'labs', 'stats'));
+        return view('pages.inventaris_barang.index', compact('title', 'labs', 'stats', 'lastImport'));
     }
 
     /**
@@ -538,6 +562,8 @@ class InventarisBarangController extends Controller
 
         $importedCount = 0;
         $updatedCount = 0;
+        $createdIds = [];
+        $updatedSnapshots = [];
 
         for ($i = $headerIndex + 1; $i < count($rows); $i++) {
             $row = $rows[$i];
@@ -564,6 +590,16 @@ class InventarisBarangController extends Controller
             if (!empty($kodeBarang) && !empty($nup)) {
                 $existing = InventarisBarang::where('kode_barang', $kodeBarang)->where('nup', $nup)->first();
                 if ($existing) {
+                    if (!isset($updatedSnapshots[$existing->id])) {
+                        $updatedSnapshots[$existing->id] = [
+                            'nama_barang' => $existing->nama_barang,
+                            'merk' => $existing->merk,
+                            'tipe' => $existing->tipe,
+                            'tgl_buku_pertama' => $existing->tgl_buku_pertama?->format('Y-m-d'),
+                            'tgl_perolehan' => $existing->tgl_perolehan?->format('Y-m-d'),
+                        ];
+                    }
+
                     $existing->update([
                         'nama_barang' => $namaBarang,
                         'merk' => $merk,
@@ -576,7 +612,7 @@ class InventarisBarangController extends Controller
                 }
             }
 
-            InventarisBarang::create([
+            $created = InventarisBarang::create([
                 'kode_barang' => $kodeBarang,
                 'nup' => $nup,
                 'nama_barang' => $namaBarang,
@@ -585,7 +621,19 @@ class InventarisBarangController extends Controller
                 'tgl_buku_pertama' => $tglBuku,
                 'tgl_perolehan' => $tglPerolehan,
             ]);
+            $createdIds[] = $created->id;
             $importedCount++;
+        }
+
+        if ($importedCount > 0 || $updatedCount > 0) {
+            Cache::put($this->lastImportCacheKey((int) Auth::id()), [
+                'filename' => $file->getClientOriginalName(),
+                'imported_at' => now('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
+                'imported_count' => $importedCount,
+                'updated_count' => $updatedCount,
+                'created_ids' => $createdIds,
+                'updated_snapshots' => $updatedSnapshots,
+            ], now()->addHours(12));
         }
 
         SecurityAudit::log('inventaris_imported', [
@@ -596,6 +644,214 @@ class InventarisBarangController extends Controller
 
         return redirect()->route('inventaris.index')
             ->with('success', "Proses import selesai. {$importedCount} data baru ditambahkan, {$updatedCount} data diperbarui.");
+    }
+
+    /**
+     * Batalkan (Undo) batch import terakhir oleh pengguna yang sedang login.
+     */
+    public function undoLastImport(Request $request)
+    {
+        $userId = (int) Auth::id();
+        $cacheKey = $this->lastImportCacheKey($userId);
+        $lastImport = Cache::get($cacheKey);
+
+        if (!$lastImport) {
+            $msg = 'Data riwayat import terakhir tidak ditemukan atau sudah dibatalkan.';
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 404);
+            }
+            return redirect()->route('inventaris.index')->with('error', $msg);
+        }
+
+        $createdIds = array_map('intval', $lastImport['created_ids'] ?? []);
+        $updatedSnapshots = $lastImport['updated_snapshots'] ?? [];
+
+        $deletedCount = 0;
+        $restoredCount = 0;
+        $skippedAssigned = 0;
+
+        DB::transaction(function () use ($createdIds, $updatedSnapshots, &$deletedCount, &$restoredCount, &$skippedAssigned) {
+            if (!empty($createdIds)) {
+                $createdItems = InventarisBarang::with('inventarisRuangan')
+                    ->whereIn('id', $createdIds)
+                    ->get();
+
+                foreach ($createdItems as $item) {
+                    if ($item->assigned_dir) {
+                        $skippedAssigned++;
+                        continue;
+                    }
+
+                    if ($item->foto_barang) {
+                        Storage::disk('public')->delete($item->foto_barang);
+                    }
+                    $item->delete();
+                    $deletedCount++;
+                }
+            }
+
+            if (!empty($updatedSnapshots)) {
+                $updatedItems = InventarisBarang::whereIn('id', array_keys($updatedSnapshots))->get();
+                foreach ($updatedItems as $item) {
+                    $snap = $updatedSnapshots[$item->id] ?? null;
+                    if (!$snap) {
+                        continue;
+                    }
+                    $item->update([
+                        'nama_barang' => $snap['nama_barang'],
+                        'merk' => $snap['merk'],
+                        'tipe' => $snap['tipe'],
+                        'tgl_buku_pertama' => $snap['tgl_buku_pertama'],
+                        'tgl_perolehan' => $snap['tgl_perolehan'],
+                    ]);
+                    $restoredCount++;
+                }
+            }
+        });
+
+        Cache::forget($cacheKey);
+
+        SecurityAudit::log('inventaris_import_undone', [
+            'filename' => $lastImport['filename'] ?? null,
+            'deleted_count' => $deletedCount,
+            'restored_count' => $restoredCount,
+            'skipped_assigned' => $skippedAssigned,
+        ], 'warning');
+
+        $parts = [];
+        if ($deletedCount > 0) {
+            $parts[] = "{$deletedCount} data baru dihapus";
+        }
+        if ($restoredCount > 0) {
+            $parts[] = "{$restoredCount} data lama dipulihkan";
+        }
+        if ($skippedAssigned > 0) {
+            $parts[] = "{$skippedAssigned} data dilewati karena sudah masuk DIR";
+        }
+        $summary = !empty($parts)
+            ? 'Import terakhir dibatalkan: ' . implode(', ', $parts) . '.'
+            : 'Tidak ada data yang diubah atau dihapus dari batch import terakhir.';
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $summary,
+                'deleted_count' => $deletedCount,
+                'restored_count' => $restoredCount,
+                'skipped_assigned' => $skippedAssigned,
+            ]);
+        }
+
+        return redirect()->route('inventaris.index')->with('success', $summary);
+    }
+
+    /**
+     * Sembunyikan banner import terakhir tanpa membatalkan datanya.
+     */
+    public function dismissLastImport()
+    {
+        Cache::forget($this->lastImportCacheKey((int) Auth::id()));
+
+        return response()->json(['success' => true]);
+    }
+
+    /**
+     * Hapus massal data master inventaris terpilih.
+     */
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+            'skip_assigned' => 'nullable|boolean',
+        ], [
+            'ids.required' => 'Pilih minimal satu barang untuk dihapus.',
+            'ids.min' => 'Pilih minimal satu barang untuk dihapus.',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $skipAssigned = $request->boolean('skip_assigned', false);
+
+        $items = InventarisBarang::with('inventarisRuangan.lab')
+            ->whereIn('id', $ids)
+            ->get();
+
+        if ($items->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data inventaris yang dipilih tidak ditemukan.',
+            ], 404);
+        }
+
+        $deletedCount = 0;
+        $skippedCount = 0;
+
+        DB::transaction(function () use ($items, $skipAssigned, &$deletedCount, &$skippedCount) {
+            foreach ($items as $item) {
+                if ($skipAssigned && $item->assigned_dir) {
+                    $skippedCount++;
+                    continue;
+                }
+
+                if ($item->foto_barang) {
+                    Storage::disk('public')->delete($item->foto_barang);
+                }
+                $item->delete();
+                $deletedCount++;
+            }
+        });
+
+        SecurityAudit::log('inventaris_bulk_deleted', [
+            'deleted_count' => $deletedCount,
+            'skipped_count' => $skippedCount,
+            'skip_assigned' => $skipAssigned,
+        ], 'warning');
+
+        $message = "{$deletedCount} data master inventaris berhasil dihapus permanen.";
+        if ($skippedCount > 0) {
+            $message .= " ({$skippedCount} data dilewati karena sudah ditempatkan di DIR).";
+        }
+
+        return response()->json([
+            'success' => true,
+            'deleted_count' => $deletedCount,
+            'skipped_count' => $skippedCount,
+            'message' => $message,
+        ]);
+    }
+
+    private function lastImportCacheKey(int $userId): string
+    {
+        return 'inventaris_last_import_' . $userId;
+    }
+
+    private function resolveActiveLastImport(int $userId): ?array
+    {
+        $cacheKey = $this->lastImportCacheKey($userId);
+        $lastImport = Cache::get($cacheKey);
+        if (!$lastImport || !is_array($lastImport)) {
+            return null;
+        }
+
+        $createdIds = array_map('intval', $lastImport['created_ids'] ?? []);
+        $updatedIds = array_map('intval', array_keys($lastImport['updated_snapshots'] ?? []));
+        $allIds = array_values(array_unique(array_merge($createdIds, $updatedIds)));
+
+        if (empty($allIds)) {
+            Cache::forget($cacheKey);
+            return null;
+        }
+
+        $activeCount = InventarisBarang::whereIn('id', $allIds)->count();
+        if ($activeCount === 0) {
+            Cache::forget($cacheKey);
+            return null;
+        }
+
+        $lastImport['all_ids'] = $allIds;
+        $lastImport['active_count'] = $activeCount;
+
+        return $lastImport;
     }
 
     /**

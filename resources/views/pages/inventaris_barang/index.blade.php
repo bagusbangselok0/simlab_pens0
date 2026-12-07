@@ -61,6 +61,39 @@
             border-radius: 8px;
         }
 
+        .inv-bulk-bar {
+            border-radius: 13px;
+            padding: 0.72rem 1rem;
+            background-color: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.25);
+        }
+
+        html[data-bs-theme="dark"] .inv-bulk-bar {
+            background-color: rgba(239, 68, 68, 0.14);
+            border-color: rgba(248, 113, 113, 0.3);
+        }
+
+        .inv-import-banner {
+            border-radius: 14px;
+            padding: 0.9rem 1.1rem;
+            background: rgba(var(--bs-primary-rgb), 0.06);
+            border: 1px solid rgba(var(--bs-primary-rgb), 0.24);
+            border-left: 4px solid var(--bs-primary, #435ebe);
+        }
+
+        html[data-bs-theme="dark"] .inv-import-banner {
+            background: rgba(var(--bs-primary-rgb), 0.12);
+            border-color: rgba(var(--bs-primary-rgb), 0.32);
+        }
+
+        #inventarisTable tbody tr.is-row-selected {
+            background-color: rgba(var(--bs-primary-rgb), 0.06) !important;
+        }
+
+        html[data-bs-theme="dark"] #inventarisTable tbody tr.is-row-selected {
+            background-color: rgba(var(--bs-primary-rgb), 0.14) !important;
+        }
+
         /* DataTables Top/Bottom Controls */
         .loan-panel .dataTables_wrapper .dataTables_length label {
             display: inline-flex;
@@ -163,6 +196,40 @@
             #inventarisTable.loan-mobile-cards tbody td.loan-col-action .btnAssign {
                 flex: 1 1 auto;
             }
+
+            .inv-bulk-bar {
+                flex-direction: column;
+                align-items: stretch !important;
+                gap: 0.6rem;
+            }
+
+            .inv-bulk-actions {
+                width: 100%;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.45rem;
+            }
+
+            .inv-bulk-actions .btn {
+                flex: 1 1 auto;
+                justify-content: center;
+                display: inline-flex;
+                align-items: center;
+            }
+
+            .inv-import-actions {
+                width: 100%;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.45rem;
+            }
+
+            .inv-import-actions .btn {
+                flex: 1 1 auto;
+                justify-content: center;
+                display: inline-flex;
+                align-items: center;
+            }
         }
     </style>
 @endsection
@@ -190,6 +257,38 @@
                 @endforeach
             </ul>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+    @endif
+
+    {{-- Banner Batch Import Terakhir (Undo 1 Klik jika salah import) --}}
+    @if (!empty($lastImport))
+        <div class="inv-import-banner mb-3 d-flex flex-column flex-lg-row align-items-start align-items-lg-center justify-content-between gap-3" id="lastImportBanner">
+            <div class="d-flex align-items-start gap-2">
+                <i class="bi bi-file-earmark-check-fill text-primary fs-5 flex-shrink-0 mt-1 mt-lg-0"></i>
+                <div>
+                    <div class="fw-bold small">
+                        Batch Import Terakhir: <span class="text-primary">{{ $lastImport['filename'] ?? 'File Import' }}</span>
+                    </div>
+                    <div class="small text-muted">
+                        Diimpor {{ $lastImport['imported_at'] ?? '-' }} &bull;
+                        <strong>{{ $lastImport['imported_count'] ?? 0 }}</strong> data baru,
+                        <strong>{{ $lastImport['updated_count'] ?? 0 }}</strong> diperbarui
+                        (tersisa <strong>{{ $lastImport['active_count'] ?? 0 }}</strong> item).
+                        Salah import? Batalkan langsung dalam 1 klik.
+                    </div>
+                </div>
+            </div>
+            <div class="inv-import-actions d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold" id="btnFilterLastImport">
+                    <i class="bi bi-eye me-1"></i>Lihat Data Ini
+                </button>
+                <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-semibold" id="btnUndoLastImport">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Batalkan Import
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2" id="btnDismissLastImport" title="Sembunyikan notifikasi ini">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
         </div>
     @endif
 
@@ -285,6 +384,12 @@
                         <button type="button" class="loan-filter-pill" data-status="assigned">
                             <i class="bi bi-door-open me-1"></i>Sudah Masuk DIR
                         </button>
+                        @if (!empty($lastImport))
+                            <button type="button" class="loan-filter-pill" data-status="last_import" id="pillLastImportFilter">
+                                <i class="bi bi-clock-history me-1"></i>Import Terakhir
+                                <span class="badge bg-primary rounded-pill ms-1" id="pillInvLastImport">{{ $lastImport['active_count'] ?? 0 }}</span>
+                            </button>
+                        @endif
                     </div>
                     <span class="scroll-cue-chevron" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
                 </div>
@@ -299,6 +404,9 @@
                                     <option value="">Semua Status</option>
                                     <option value="unassigned">Belum Masuk DIR</option>
                                     <option value="assigned">Sudah Masuk DIR</option>
+                                    @if (!empty($lastImport))
+                                        <option value="last_import">Import Terakhir ({{ $lastImport['active_count'] ?? 0 }})</option>
+                                    @endif
                                 </select>
                             </div>
                             <div class="col-12 col-md-8">
@@ -361,10 +469,34 @@
             </div>
 
             <div class="card-body px-3 px-sm-4 py-3">
+                {{-- Contextual Bulk Action Bar (Muncul saat >= 1 item dipilih) --}}
+                <div class="inv-bulk-bar d-none d-flex justify-content-between align-items-center mb-3" id="invBulkBar">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="loan-badge is-danger"><i class="bi bi-check2-square"></i><span id="invSelectedCount">0</span> barang dipilih</span>
+                        <small class="text-muted d-none" id="invSelectedDirWarn">
+                            (<span id="invSelectedDirCount">0</span> sudah masuk DIR)
+                        </small>
+                    </div>
+                    <div class="inv-bulk-actions d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" id="btnSelectPageRows">
+                            <i class="bi bi-check-all me-1"></i>Pilih Halaman Ini
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" id="btnClearSelection">
+                            <i class="bi bi-x-circle me-1"></i>Batal Pilih
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger rounded-pill px-3 fw-semibold" id="btnBulkDeleteInv">
+                            <i class="bi bi-trash-fill me-1"></i>Hapus Terpilih
+                        </button>
+                    </div>
+                </div>
+
                 <div class="table-responsive">
                     <table class="table table-hover loan-table loan-mobile-cards align-middle w-100" id="inventarisTable">
                         <thead>
                             <tr>
+                                <th class="d-none d-md-table-cell text-center" style="width: 38px;">
+                                    <input type="checkbox" class="form-check-input" id="invCheckAllDesktop" title="Pilih semua di halaman ini" aria-label="Pilih semua di halaman ini">
+                                </th>
                                 <th>Barang &amp; Merk</th>
                                 <th>Kode &amp; NUP</th>
                                 <th>Jenis &amp; Dana</th>
@@ -712,6 +844,10 @@
     var tableInventaris;
 
     $(document).ready(function () {
+        const csrfToken = '{{ csrf_token() }}';
+        const selectedItems = new Map(); // id -> boolean (hasDir)
+        let lastCheckedId = null;
+
         function escapeHtml(str) {
             return String(str ?? '')
                 .replace(/&/g, '&amp;')
@@ -721,12 +857,75 @@
                 .replace(/'/g, '&#039;');
         }
 
+        function showToast(message, isError = false) {
+            Toastify({
+                text: message,
+                duration: 3400,
+                close: true,
+                gravity: 'top',
+                position: 'right',
+                backgroundColor: isError
+                    ? 'linear-gradient(to right, #ef4444, #dc2626)'
+                    : 'linear-gradient(to right, #10b981, #059669)',
+            }).showToast();
+        }
+
         function updateStatsFromResponse(stats) {
             if (!stats) return;
             $('#statInvTotal').text(stats.total_item ?? 0);
             $('#statInvUnassigned').text(stats.unassigned ?? 0);
             $('#statInvAssigned').text(stats.assigned ?? 0);
             $('#pillInvUnassigned').text(stats.unassigned ?? 0);
+            if ($('#pillInvLastImport').length) {
+                $('#pillInvLastImport').text(stats.last_import_count ?? 0);
+            }
+        }
+
+        function syncSelectionUi() {
+            const totalSelected = selectedItems.size;
+            let dirCount = 0;
+            selectedItems.forEach((hasDir) => {
+                if (hasDir) dirCount++;
+            });
+
+            $('#invSelectedCount').text(totalSelected);
+            $('#invBulkBar').toggleClass('d-none', totalSelected === 0);
+
+            if (dirCount > 0) {
+                $('#invSelectedDirCount').text(dirCount);
+                $('#invSelectedDirWarn').removeClass('d-none');
+            } else {
+                $('#invSelectedDirWarn').addClass('d-none');
+            }
+
+            // Sinkronkan checkbox yang sedang tampil di DOM
+            const uniqueVisibleIds = new Set();
+            const checkedVisibleIds = new Set();
+
+            $('#inventarisTable tbody .inv-row-check').each(function () {
+                const id = String($(this).data('id'));
+                uniqueVisibleIds.add(id);
+                const isSelected = selectedItems.has(id);
+                $(this).prop('checked', isSelected);
+                $(this).closest('tr').toggleClass('is-row-selected', isSelected);
+                if (isSelected) {
+                    checkedVisibleIds.add(id);
+                }
+            });
+
+            const checkAllEl = document.getElementById('invCheckAllDesktop');
+            if (checkAllEl) {
+                if (uniqueVisibleIds.size > 0 && checkedVisibleIds.size === uniqueVisibleIds.size) {
+                    checkAllEl.checked = true;
+                    checkAllEl.indeterminate = false;
+                } else if (checkedVisibleIds.size > 0) {
+                    checkAllEl.checked = false;
+                    checkAllEl.indeterminate = true;
+                } else {
+                    checkAllEl.checked = false;
+                    checkAllEl.indeterminate = false;
+                }
+            }
         }
 
         tableInventaris = $('#inventarisTable').DataTable({
@@ -760,6 +959,7 @@
                 }
             },
             columns: [
+                { data: 'checkbox_select', name: 'checkbox_select', orderable: false, searchable: false, className: 'd-none d-md-table-cell text-center' },
                 { data: 'barang_display', name: 'nama_barang', orderable: true, className: 'inv-col-primary' },
                 { data: 'kode_nup_display', name: 'kode_barang', orderable: true },
                 { data: 'jenis_dana_display', name: 'jenis_barang', orderable: true },
@@ -769,7 +969,7 @@
             ],
             order: [],
             createdRow: function (row) {
-                const labels = ['Barang & Merk', 'Kode & NUP', 'Jenis & Dana', 'Tanggal', 'Status DIR', 'Aksi'];
+                const labels = ['', 'Barang & Merk', 'Kode & NUP', 'Jenis & Dana', 'Tanggal', 'Status DIR', 'Aksi'];
                 $('td', row).each(function (idx) {
                     if (labels[idx]) {
                         $(this).attr('data-label', labels[idx]);
@@ -799,7 +999,82 @@
             });
         };
         setTableColor();
-        tableInventaris.on('draw', setTableColor);
+        tableInventaris.on('draw', function () {
+            setTableColor();
+            syncSelectionUi();
+        });
+
+        // Multi-Select Row Checkboxes (mendukung Shift+Click range & sinkron desktop/mobile)
+        $(document).on('click', '.inv-row-check', function (e) {
+            const $cb = $(this);
+            const id = String($cb.data('id'));
+            const hasDir = Number($cb.data('dir')) === 1;
+            const isChecked = $cb.is(':checked');
+
+            if (e.shiftKey && lastCheckedId !== null && lastCheckedId !== id) {
+                const orderedRows = $('#inventarisTable tbody tr').toArray();
+                const idsInOrder = orderedRows.map((tr) => {
+                    const firstCb = $(tr).find('.inv-row-check').first();
+                    return {
+                        id: String(firstCb.data('id') || ''),
+                        hasDir: Number(firstCb.data('dir')) === 1
+                    };
+                }).filter(item => item.id !== '');
+
+                const startIdx = idsInOrder.findIndex(item => item.id === lastCheckedId);
+                const endIdx = idsInOrder.findIndex(item => item.id === id);
+
+                if (startIdx !== -1 && endIdx !== -1) {
+                    const [minIdx, maxIdx] = startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+                    for (let i = minIdx; i <= maxIdx; i++) {
+                        if (isChecked) {
+                            selectedItems.set(idsInOrder[i].id, idsInOrder[i].hasDir);
+                        } else {
+                            selectedItems.delete(idsInOrder[i].id);
+                        }
+                    }
+                    syncSelectionUi();
+                    return;
+                }
+            }
+
+            if (isChecked) {
+                selectedItems.set(id, hasDir);
+            } else {
+                selectedItems.delete(id);
+            }
+            lastCheckedId = id;
+            syncSelectionUi();
+        });
+
+        function selectAllVisibleRows(select) {
+            $('#inventarisTable tbody tr').each(function () {
+                const $cb = $(this).find('.inv-row-check').first();
+                const id = String($cb.data('id') || '');
+                if (!id) return;
+                const hasDir = Number($cb.data('dir')) === 1;
+                if (select) {
+                    selectedItems.set(id, hasDir);
+                } else {
+                    selectedItems.delete(id);
+                }
+            });
+            syncSelectionUi();
+        }
+
+        $('#invCheckAllDesktop').on('change', function () {
+            selectAllVisibleRows(this.checked);
+        });
+
+        $('#btnSelectPageRows').on('click', function () {
+            selectAllVisibleRows(true);
+        });
+
+        $('#btnClearSelection').on('click', function () {
+            selectedItems.clear();
+            lastCheckedId = null;
+            syncSelectionUi();
+        });
 
         function syncStatusPills(statusVal) {
             const current = statusVal || '';
@@ -845,6 +1120,146 @@
         }
 
         $('#btnResetFilter, #btnResetAll').on('click', resetFilters);
+
+        // Last Import Banner Actions
+        $('#btnFilterLastImport').on('click', function () {
+            $('#filter_status').val('last_import');
+            syncStatusPills('last_import');
+            tableInventaris.ajax.reload();
+        });
+
+        $('#btnDismissLastImport').on('click', function () {
+            $.post("{{ route('inventaris.dismiss-import') }}", { _token: csrfToken }, function () {
+                $('#lastImportBanner, #pillLastImportFilter').fadeOut(200, function () {
+                    $(this).remove();
+                });
+                $('#filter_status option[value="last_import"]').remove();
+                if ($('#filter_status').val() === 'last_import') {
+                    resetFilters();
+                }
+            });
+        });
+
+        $('#btnUndoLastImport').on('click', function () {
+            Swal.fire({
+                title: 'Batalkan Import Terakhir?',
+                text: 'Seluruh data baru dari import terakhir (yang belum masuk DIR) akan dihapus dan data lama yang tertimpa akan dipulihkan.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Ya, Batalkan Import',
+                cancelButtonText: 'Tutup'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                const $btn = $('#btnUndoLastImport');
+                const origHtml = $btn.html();
+                $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Membatalkan...');
+
+                $.ajax({
+                    url: "{{ route('inventaris.undo-import') }}",
+                    type: 'POST',
+                    data: { _token: csrfToken },
+                    success: function (res) {
+                        $('#lastImportBanner, #pillLastImportFilter').remove();
+                        $('#filter_status option[value="last_import"]').remove();
+                        selectedItems.clear();
+                        syncSelectionUi();
+                        if ($('#filter_status').val() === 'last_import') {
+                            $('#filter_status').val('');
+                            syncStatusPills('');
+                        }
+                        showToast(res.message);
+                        tableInventaris.ajax.reload(null, false);
+                    },
+                    error: function (xhr) {
+                        $btn.prop('disabled', false).html(origHtml);
+                        Swal.fire('Gagal', xhr.responseJSON?.message || 'Gagal membatalkan import terakhir.', 'error');
+                    }
+                });
+            });
+        });
+
+        // Bulk Delete Action
+        $('#btnBulkDeleteInv').on('click', function () {
+            const ids = Array.from(selectedItems.keys()).map(id => Number(id));
+            if (ids.length === 0) return;
+
+            let dirCount = 0;
+            selectedItems.forEach((hasDir) => {
+                if (hasDir) dirCount++;
+            });
+
+            function sendBulkDelete(skipAssigned) {
+                const $btn = $('#btnBulkDeleteInv');
+                const origHtml = '<i class="bi bi-trash-fill me-1"></i>Hapus Terpilih';
+                $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menghapus...');
+
+                $.ajax({
+                    url: "{{ route('inventaris.bulk-destroy') }}",
+                    type: 'DELETE',
+                    data: {
+                        _token: csrfToken,
+                        ids: ids,
+                        skip_assigned: skipAssigned ? 1 : 0
+                    },
+                    success: function (res) {
+                        $btn.prop('disabled', false).html(origHtml);
+                        selectedItems.clear();
+                        lastCheckedId = null;
+                        syncSelectionUi();
+                        showToast(res.message);
+                        tableInventaris.ajax.reload(null, false);
+                    },
+                    error: function (xhr) {
+                        $btn.prop('disabled', false).html(origHtml);
+                        Swal.fire('Gagal', xhr.responseJSON?.message || 'Gagal menghapus data inventaris terpilih.', 'error');
+                    }
+                });
+            }
+
+            if (dirCount > 0 && dirCount < ids.length) {
+                Swal.fire({
+                    title: `Hapus ${ids.length} Data Terpilih?`,
+                    text: `${dirCount} item di antaranya sudah masuk DIR ruangan. Anda dapat melewati item yang sudah masuk DIR atau menghapus semuanya.`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    showDenyButton: true,
+                    confirmButtonColor: '#0d6efd',
+                    denyButtonColor: '#dc2626',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: `Hapus yang Belum DIR (${ids.length - dirCount})`,
+                    denyButtonText: `Hapus Semua (${ids.length})`,
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        sendBulkDelete(true);
+                    } else if (result.isDenied) {
+                        sendBulkDelete(false);
+                    }
+                });
+            } else {
+                const extraNote = dirCount > 0
+                    ? ` Perhatian: ${dirCount} item sudah tercatat di DIR ruangan.`
+                    : '';
+
+                Swal.fire({
+                    title: `Hapus ${ids.length} Barang Master?`,
+                    text: `Data yang dihapus permanen tidak dapat dikembalikan.${extraNote}`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc2626',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Ya, Hapus Permanen',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        sendBulkDelete(false);
+                    }
+                });
+            }
+        });
 
         // Live file preview on Add modal
         $('#add_foto_barang').on('change', function (e) {

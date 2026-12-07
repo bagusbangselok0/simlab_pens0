@@ -463,4 +463,63 @@ class InventarisBarangTest extends TestCase
         $responseMhs = $this->actingAs($this->mahasiswa)->get(route('inventaris.index'));
         $responseMhs->assertStatus(403);
     }
+
+    public function test_admin_or_plp_can_undo_last_import_and_bulk_delete_items(): void
+    {
+        $existing = InventarisBarang::create([
+            'kode_barang' => '3030101033',
+            'nup' => '1',
+            'nama_barang' => 'Nama Lama Sebelum Import',
+            'merk' => 'Merk Lama',
+            'tipe' => 'Tipe Lama',
+        ]);
+
+        $csvContent = "Kode Barang,NUP,Nama Barang,Merk,Tipe,Tanggal Buku Pertama,Tanggal Perolehan\n"
+            . "3030101033,1,Nama Tertimpa Salah,Merk Baru,Tipe Baru,2024-01-01,2024-01-01\n"
+            . "9090101001,1,Barang Salah Import 1,Merk A,Tipe A,2024-01-01,2024-01-01\n"
+            . "9090101002,1,Barang Salah Import 2,Merk B,Tipe B,2024-01-01,2024-01-01\n";
+
+        $file = UploadedFile::fake()->createWithContent('salah_import.csv', $csvContent);
+
+        $this->actingAs($this->plp)->post(route('inventaris.import'), ['file' => $file])
+            ->assertRedirect(route('inventaris.index'));
+
+        $this->assertDatabaseHas('inventaris_barangs', [
+            'id' => $existing->id,
+            'nama_barang' => 'Nama Tertimpa Salah',
+        ]);
+        $this->assertDatabaseHas('inventaris_barangs', ['kode_barang' => '9090101001']);
+        $this->assertDatabaseHas('inventaris_barangs', ['kode_barang' => '9090101002']);
+
+        // Undo 1 klik: data baru terhapus & data lama pulih
+        $undoResp = $this->actingAs($this->plp)->postJson(route('inventaris.undo-import'));
+        $undoResp->assertStatus(200)->assertJson([
+            'success' => true,
+            'deleted_count' => 2,
+            'restored_count' => 1,
+        ]);
+
+        $this->assertDatabaseMissing('inventaris_barangs', ['kode_barang' => '9090101001']);
+        $this->assertDatabaseMissing('inventaris_barangs', ['kode_barang' => '9090101002']);
+        $this->assertDatabaseHas('inventaris_barangs', [
+            'id' => $existing->id,
+            'nama_barang' => 'Nama Lama Sebelum Import',
+            'merk' => 'Merk Lama',
+        ]);
+
+        // Bulk delete manual multi-select
+        $itemA = InventarisBarang::create(['kode_barang' => '5050101', 'nup' => '1', 'nama_barang' => 'Bulk A']);
+        $itemB = InventarisBarang::create(['kode_barang' => '5050102', 'nup' => '1', 'nama_barang' => 'Bulk B']);
+
+        $bulkResp = $this->actingAs($this->admin)->deleteJson(route('inventaris.bulk-destroy'), [
+            'ids' => [$itemA->id, $itemB->id],
+        ]);
+        $bulkResp->assertStatus(200)->assertJson([
+            'success' => true,
+            'deleted_count' => 2,
+        ]);
+
+        $this->assertDatabaseMissing('inventaris_barangs', ['id' => $itemA->id]);
+        $this->assertDatabaseMissing('inventaris_barangs', ['id' => $itemB->id]);
+    }
 }
