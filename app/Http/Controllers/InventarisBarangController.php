@@ -26,7 +26,7 @@ class InventarisBarangController extends Controller
         $user = Auth::user();
 
         // Labs available for assignment dropdown
-        if ($user->role_id === 1) {
+        if ($user && strtolower((string) ($user->role?->slug ?? '')) === 'admin') {
             $labs = Lab::orderBy('nama_lab')->get();
         } else {
             $managedLabIds = LabManager::where('plp_id', $user->id)
@@ -96,55 +96,93 @@ class InventarisBarangController extends Controller
                 }
             }
 
-            return DataTables::of($query->orderByDesc('created_at'))
-                ->addIndexColumn()
-                ->addColumn('kode_barang_display', function ($item) {
-                    if ($item->kode_barang) {
-                        return '<span class="font-monospace fw-bold">' . e($item->kode_barang) . '</span>';
-                    }
-                    return '<span class="text-muted">-</span>';
+            // Ringkasan Statistik
+            $totalItems = InventarisBarang::count();
+            $assignedCount = InventarisBarang::whereExists($subQueryAssigned)->count();
+            $stats = [
+                'total_item' => $totalItems,
+                'unassigned' => $totalItems - $assignedCount,
+                'assigned' => $assignedCount,
+            ];
+
+            if (!$request->filled('order')) {
+                $query->orderByDesc('created_at')->orderByDesc('id');
+            }
+
+            return DataTables::of($query)
+                ->addColumn('kode_nup_display', function (InventarisBarang $item) {
+                    $kode = $item->kode_barang
+                        ? '<span class="font-monospace fw-bold">' . e($item->kode_barang) . '</span>'
+                        : '<span class="text-muted">-</span>';
+                    $nup = '<small class="text-muted d-block mt-1">NUP: <strong class="text-body">' . e($item->nup ?? '-') . '</strong></small>';
+
+                    return '<div class="inv-cell-val">' . $kode . $nup . '</div>';
                 })
-                ->addColumn('nup_display', function ($item) {
-                    return e($item->nup ?? '-');
+                ->addColumn('barang_display', function (InventarisBarang $item) {
+                    $nama = '<div class="fw-bold text-wrap lh-sm">' . e($item->nama_barang) . '</div>';
+                    $merkTipe = $item->merk_tipe && $item->merk_tipe !== '-'
+                        ? '<small class="text-muted d-block mt-1">' . e($item->merk_tipe) . '</small>'
+                        : '';
+
+                    return '<div class="inv-cell-val">' . $nama . $merkTipe . '</div>';
                 })
-                ->addColumn('nama_barang_display', function ($item) {
-                    return '<span class="fw-bold">' . e($item->nama_barang) . '</span>';
+                ->addColumn('jenis_dana_display', function (InventarisBarang $item) {
+                    $jenis = $item->jenis_barang === 'barang_habis_pakai'
+                        ? '<span class="loan-badge is-warning" style="font-size: 0.7rem;">Habis Pakai</span>'
+                        : '<span class="loan-badge is-info" style="font-size: 0.7rem;">Aset Tetap</span>';
+                    $sumber = $item->sumber_dana
+                        ? '<small class="text-muted d-block mt-1">Dana: <strong>' . e(strtoupper($item->sumber_dana)) . '</strong></small>'
+                        : '<small class="text-muted d-block mt-1">Dana: -</small>';
+
+                    return '<div class="inv-cell-val">' . $jenis . $sumber . '</div>';
                 })
-                ->addColumn('jenis_barang_display', function ($item) {
-                    return $item->jenis_barang === 'barang_habis_pakai' ? 'Habis Pakai' : 'Tidak Habis Pakai';
+                ->addColumn('tanggal_display', function (InventarisBarang $item) {
+                    $buku = $item->tgl_buku_pertama ? $item->tgl_buku_pertama->format('d/m/Y') : '-';
+                    $perolehan = $item->tgl_perolehan ? $item->tgl_perolehan->format('d/m/Y') : '-';
+
+                    return '<div class="inv-cell-val">' .
+                        '<div class="small"><span class="text-muted">Perolehan:</span> <strong>' . e($perolehan) . '</strong></div>' .
+                        '<small class="text-muted d-block mt-1">Buku: ' . e($buku) . '</small>' .
+                    '</div>';
                 })
-                ->addColumn('sumber_dana_display', function ($item) {
-                    return $item->sumber_dana ? strtoupper($item->sumber_dana) : '-';
-                })
-                ->addColumn('merk_tipe_display', function ($item) {
-                    return e($item->merk_tipe);
-                })
-                ->addColumn('tgl_buku_display', function ($item) {
-                    return $item->tgl_buku_pertama ? $item->tgl_buku_pertama->format('d/m/Y') : '-';
-                })
-                ->addColumn('tgl_perolehan_display', function ($item) {
-                    return $item->tgl_perolehan ? $item->tgl_perolehan->format('d/m/Y') : '-';
-                })
-                ->addColumn('status_dir', function ($item) {
+                ->addColumn('status_dir', function (InventarisBarang $item) {
                     $assignedDir = $item->assigned_dir;
                     if ($assignedDir) {
-                        $labName = $assignedDir->lab->nama_lab ?? 'DIR';
+                        $labName = $assignedDir->lab?->nama_lab ?? 'DIR';
                         $kondisi = $assignedDir->kondisi_label ?? '';
-                        return '<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> ' . e($labName) . '</span>'
-                            . '<br><small class="text-muted">(' . e($kondisi) . ')</small>';
+                        $kondisiHtml = $kondisi !== ''
+                            ? '<small class="text-muted d-block mt-1">Kondisi: ' . e($kondisi) . '</small>'
+                            : '';
+
+                        return '<div class="inv-cell-val">' .
+                            '<span class="loan-badge is-success"><i class="bi bi-check-circle-fill"></i>' . e($labName) . '</span>' .
+                            $kondisiHtml .
+                        '</div>';
                     }
-                    return '<span class="badge bg-warning text-dark"><i class="bi bi-clock-history me-1"></i> Belum Masuk DIR</span>';
+
+                    return '<div class="inv-cell-val">' .
+                        '<span class="loan-badge is-warning"><i class="bi bi-clock-history"></i>Belum Masuk DIR</span>' .
+                    '</div>';
                 })
-                ->addColumn('action', function ($item) {
-                    $html = '<button type="button" class="btn btn-sm btn-info text-white me-1 btnFoto" data-id="' . $item->id . '" title="Lihat Foto Barang"><i class="bi bi-image"></i></button>';
+                ->addColumn('action', function (InventarisBarang $item) {
+                    $itemId = (int) $item->id;
+                    $safeName = e($item->nama_barang);
+                    $assignedLab = e($item->assigned_dir?->lab?->nama_lab ?? '');
+
+                    $buttons = [];
+                    $buttons[] = '<button type="button" class="btn btn-sm btn-outline-info loan-action-btn btnFoto" data-id="' . $itemId . '" title="Lihat Foto Barang"><i class="bi bi-image"></i></button>';
+
                     if (!$item->assigned_dir) {
-                        $html .= '<button type="button" class="btn btn-sm btn-success me-1 btnAssign" data-id="' . $item->id . '" title="Tempatkan ke Ruangan (DIR)"><i class="bi bi-door-open-fill"></i></button>';
+                        $buttons[] = '<button type="button" class="btn btn-sm btn-outline-success loan-action-btn btnAssign" data-id="' . $itemId . '" title="Tempatkan ke Ruangan (DIR)"><i class="bi bi-door-open-fill"></i><span>DIR</span></button>';
                     }
-                    $html .= '<button type="button" class="btn btn-sm btn-warning me-1 btnEdit" data-id="' . $item->id . '" title="Edit Master"><i class="bi bi-pencil-square"></i></button>';
-                    $html .= '<button type="button" class="btn btn-sm btn-danger btnDelete" data-id="' . $item->id . '" title="Hapus Master"><i class="bi bi-trash"></i></button>';
-                    return $html;
+
+                    $buttons[] = '<button type="button" class="btn btn-sm btn-outline-warning loan-action-btn btnEdit" data-id="' . $itemId . '" title="Edit Master"><i class="bi bi-pencil-square"></i></button>';
+                    $buttons[] = '<button type="button" class="btn btn-sm btn-outline-danger loan-action-btn btnDelete" data-id="' . $itemId . '" data-name="' . $safeName . '" data-dir="' . $assignedLab . '" title="Hapus Master"><i class="bi bi-trash"></i></button>';
+
+                    return '<div class="loan-action-group">' . implode('', $buttons) . '</div>';
                 })
-                ->rawColumns(['kode_barang_display', 'nama_barang_display', 'status_dir', 'action'])
+                ->rawColumns(['kode_nup_display', 'barang_display', 'jenis_dana_display', 'tanggal_display', 'status_dir', 'action'])
+                ->with(['stats' => $stats])
                 ->make(true);
         }
 
@@ -185,6 +223,7 @@ class InventarisBarangController extends Controller
                 'spesifikasi' => $item->spesifikasi,
                 'keterangan' => $item->keterangan,
                 'has_dir' => $item->assigned_dir ? true : false,
+                'assigned_lab_name' => $item->assigned_dir?->lab?->nama_lab,
             ]
         ]);
     }
@@ -337,7 +376,7 @@ class InventarisBarangController extends Controller
         $alreadyAssigned = $barang->inventarisRuangan;
         if ($alreadyAssigned && (int) $alreadyAssigned->lab_id !== (int) $validated['lab_id']) {
             return redirect()->route('inventaris.index')
-                ->with('error', 'Barang ini sudah ditempatkan di ruangan ' . $alreadyAssigned->lab->nama_lab);
+                ->with('error', 'Barang ini sudah ditempatkan di ruangan ' . ($alreadyAssigned->lab?->nama_lab ?? 'lain'));
         }
 
         if ($alreadyAssigned && (int) $alreadyAssigned->lab_id === (int) $validated['lab_id']) {
