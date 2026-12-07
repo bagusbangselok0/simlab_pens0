@@ -254,17 +254,200 @@ class PresensiController extends Controller
         return $pdf->stream($nama_file);
     }
 
-    public function indexSatpam()
+    private function isAdminRole($user): bool
+    {
+        return (bool) ($user && (strtolower((string) ($user->role?->slug ?? '')) === 'admin' || (int) $user->role_id === 1));
+    }
+
+    public function indexSatpam(Request $request)
     {
         $title = 'Konfirmasi Presensi Lab';
+        $user = Auth::user();
+        $isAdmin = $this->isAdminRole($user);
+        $nowWib = now('Asia/Jakarta');
+        $todayStr = $nowWib->toDateString();
 
-        // Include active visits so guards can record an exit without a student request.
-        $presensiMenunggu = PresensiLab::with(['peminjamanLab.lab', 'mahasiswa', 'satpamMasuk', 'satpamKeluar'])
-            ->whereIn('status_presensi', ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar', 'didalam'])
-            ->orderBy('created_at', 'desc')
+        $baseQueueQuery = PresensiLab::query()
+            ->whereIn('status_presensi', ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar', 'didalam']);
+
+        $menungguMasukCount = (clone $baseQueueQuery)->where('status_presensi', 'menunggu_konfirmasi_masuk')->count();
+        $menungguKeluarCount = (clone $baseQueueQuery)->where('status_presensi', 'menunggu_konfirmasi_keluar')->count();
+        $didalamCount = (clone $baseQueueQuery)->where('status_presensi', 'didalam')->count();
+
+        if ($isAdmin) {
+            $tugasSayaCount = $menungguMasukCount + $menungguKeluarCount;
+        } else {
+            $userId = (int) ($user?->id ?? 0);
+            $tugasSayaCount = (clone $baseQueueQuery)
+                ->where(function ($q) use ($userId) {
+                    $q->where(function ($sub) use ($userId) {
+                        $sub->where('status_presensi', 'menunggu_konfirmasi_masuk')
+                            ->where('satpam_masuk_id', $userId);
+                    })->orWhere(function ($sub) use ($userId) {
+                        $sub->where('status_presensi', 'menunggu_konfirmasi_keluar')
+                            ->where('satpam_keluar_id', $userId);
+                    });
+                })
+                ->count();
+        }
+
+        $stats = [
+            'tugas_saya' => $tugasSayaCount,
+            'menunggu_masuk' => $menungguMasukCount,
+            'menunggu_keluar' => $menungguKeluarCount,
+            'didalam' => $didalamCount,
+            'semua' => $menungguMasukCount + $menungguKeluarCount + $didalamCount,
+        ];
+
+        if ($request->ajax() || $request->wantsJson()) {
+            $queue = (string) $request->query('queue', '');
+            $labId = $request->query('lab_id');
+            $query = clone $baseQueueQuery;
+
+            if ($queue === 'tugas_saya') {
+                if ($isAdmin) {
+                    $query->whereIn('status_presensi', ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar']);
+                } else {
+                    $userId = (int) ($user?->id ?? 0);
+                    $query->where(function ($q) use ($userId) {
+                        $q->where(function ($sub) use ($userId) {
+                            $sub->where('status_presensi', 'menunggu_konfirmasi_masuk')
+                                ->where('satpam_masuk_id', $userId);
+                        })->orWhere(function ($sub) use ($userId) {
+                            $sub->where('status_presensi', 'menunggu_konfirmasi_keluar')
+                                ->where('satpam_keluar_id', $userId);
+                        });
+                    });
+                }
+            } elseif ($queue === 'menunggu') {
+                $query->whereIn('status_presensi', ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar']);
+            } elseif ($queue === 'menunggu_masuk') {
+                $query->where('status_presensi', 'menunggu_konfirmasi_masuk');
+            } elseif ($queue === 'menunggu_keluar') {
+                $query->where('status_presensi', 'menunggu_konfirmasi_keluar');
+            } elseif ($queue === 'didalam') {
+                $query->where('status_presensi', 'didalam');
+            }
+
+            if (!empty($labId)) {
+                $targetLabId = (int) $labId;
+                $query->whereHas('peminjamanLab', function ($q) use ($targetLabId) {
+                    $q->where('lab_id', $targetLabId);
+                });
+            }
+
+            $items = $query
+                ->with(['peminjamanLab.lab', 'peminjamanLab.labManager', 'mahasiswa', 'satpamMasuk', 'satpamKeluar'])
+                ->orderByRaw("CASE WHEN status_presensi = 'didalam' THEN 1 ELSE 0 END ASC")
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id')
+                ->get();
+
+            $data = $items->map(function (PresensiLab $presensi) use ($user, $isAdmin, $nowWib, $todayStr) {
+                $peminjaman = $presensi->peminjamanLab;
+                $lab = $peminjaman?->lab;
+                $mahasiswa = $presensi->mahasiswa;
+
+                $waktuMulai = $peminjaman?->waktu_mulai?->copy()->setTimezone('Asia/Jakarta');
+                $waktuSelesai = $peminjaman?->waktu_selesai?->copy()->setTimezone('Asia/Jakarta');
+                $jamMasuk = $presensi->jam_masuk?->copy()->setTimezone('Asia/Jakarta');
+                $waktuRequest = $presensi->updated_at?->copy()->setTimezone('Asia/Jakarta');
+                $tglPresensi = $presensi->tanggal_presensi?->copy();
+
+                $jadwalRange = '-';
+                if ($waktuMulai && $waktuSelesai) {
+                    $jadwalRange = $waktuMulai->isSameDay($waktuSelesai)
+                        ? $waktuMulai->format('H:i') . ' - ' . $waktuSelesai->format('H:i') . ' WIB'
+                        : $waktuMulai->format('d/m H:i') . ' - ' . $waktuSelesai->format('d/m H:i');
+                }
+
+                $isOverdue = false;
+                $overdueLabel = null;
+                if ($tglPresensi && $tglPresensi->format('Y-m-d') < $todayStr) {
+                    $isOverdue = true;
+                    $overdueLabel = 'Hari Sebelumnya (' . $tglPresensi->locale('id')->translatedFormat('d M') . ')';
+                } elseif ($waktuSelesai && $nowWib->gt($waktuSelesai)) {
+                    $isOverdue = true;
+                    $overdueLabel = 'Melewati Jam Jadwal';
+                }
+
+                $jenisKey = match ($presensi->status_presensi) {
+                    'menunggu_konfirmasi_masuk' => 'masuk',
+                    'menunggu_konfirmasi_keluar' => 'keluar',
+                    default => 'didalam',
+                };
+
+                $satpamMasukName = $presensi->satpamMasuk?->full_name ?? $presensi->satpamMasuk?->nama_asli;
+                $satpamKeluarName = $presensi->satpamKeluar?->full_name ?? $presensi->satpamKeluar?->nama_asli;
+                $satpamName = $presensi->status_presensi === 'menunggu_konfirmasi_keluar'
+                    ? ($satpamKeluarName ?: '-')
+                    : ($satpamMasukName ?: '-');
+
+                $isMyTask = false;
+                if ($user && !$isAdmin) {
+                    if ($presensi->status_presensi === 'menunggu_konfirmasi_masuk') {
+                        $isMyTask = (int) $presensi->satpam_masuk_id === (int) $user->id;
+                    } elseif ($presensi->status_presensi === 'menunggu_konfirmasi_keluar') {
+                        $isMyTask = (int) $presensi->satpam_keluar_id === (int) $user->id;
+                    }
+                }
+
+                $isPending = in_array($presensi->status_presensi, ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar'], true);
+                $canCetakPdf = $peminjaman && $user
+                    ? Gate::forUser($user)->allows('downloadPdf', $peminjaman)
+                    : false;
+
+                return [
+                    'id' => $presensi->id,
+                    'peminjaman_lab_id' => $peminjaman?->id,
+                    'mahasiswa_name' => $mahasiswa?->full_name ?? $mahasiswa?->nama_asli ?? '-',
+                    'mahasiswa_nrp' => $mahasiswa?->nrp ?? null,
+                    'mahasiswa_email' => $mahasiswa?->email ?? '-',
+                    'lab_name' => $lab?->nama_lab ?? '-',
+                    'lab_code' => $lab?->kode_lab ?? '-',
+                    'tujuan' => $peminjaman?->tujuan ?? '-',
+                    'tanggal_presensi' => $tglPresensi ? $tglPresensi->locale('id')->translatedFormat('d M Y') : '-',
+                    'jadwal_range' => $jadwalRange,
+                    'jam_masuk' => $jamMasuk ? $jamMasuk->format('H:i') . ' WIB' : null,
+                    'waktu_request' => $waktuRequest ? $waktuRequest->format('d/m/Y H:i') . ' WIB' : '-',
+                    'waktu_sort' => ($presensi->status_presensi === 'didalam' ? '0_' : '1_') . ($waktuRequest?->format('Y-m-d H:i:s') ?? ''),
+                    'is_overdue' => $isOverdue,
+                    'overdue_label' => $overdueLabel,
+                    'status_presensi' => $presensi->status_presensi,
+                    'jenis_key' => $jenisKey,
+                    'satpam_name' => $satpamName,
+                    'is_my_task' => $isMyTask,
+                    'can_cetak_pdf' => $canCetakPdf,
+                    'pdf_url' => $canCetakPdf ? route('satpam.cetak', $peminjaman->id) : null,
+                    'can_approve_reject' => $isPending && ($isAdmin || $isMyTask),
+                    'can_claim' => $isPending && !$isAdmin && !$isMyTask,
+                    'can_mark_exited' => $presensi->status_presensi === 'didalam',
+                ];
+            })->values();
+
+            return response()->json([
+                'data' => $data,
+                'stats' => $stats,
+                'updated_at' => $nowWib->format('H:i:s') . ' WIB',
+            ]);
+        }
+
+        // Tetap kirim $presensiMenunggu dan $labList untuk render awal / backward compatibility
+        $presensiMenunggu = (clone $baseQueueQuery)
+            ->with(['peminjamanLab.lab', 'mahasiswa', 'satpamMasuk', 'satpamKeluar'])
+            ->orderByRaw("CASE WHEN status_presensi = 'didalam' THEN 1 ELSE 0 END ASC")
+            ->orderByDesc('updated_at')
             ->get();
 
-        return view('pages.presensi_satpam.index', compact('title', 'presensiMenunggu'));
+        $labList = Lab::orderBy('nama_lab')->get();
+
+        return view('pages.presensi_satpam.index', compact(
+            'title',
+            'presensiMenunggu',
+            'stats',
+            'labList',
+            'isAdmin'
+        ));
     }
 
     public function confirmPresence(Request $request, $id)
@@ -273,57 +456,66 @@ class PresensiController extends Controller
             'action' => 'required|in:approve,reject,mark_exited',
         ]);
 
+        $user = Auth::user();
+        $isAdmin = $this->isAdminRole($user);
+        $wantsJson = $request->ajax() || $request->wantsJson();
         $presensi = PresensiLab::findOrFail($id);
         $message = '';
 
         if ($request->action === 'mark_exited') {
             if ($presensi->status_presensi !== 'didalam') {
-                if ($request->ajax()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Presensi ini tidak sedang berstatus di dalam lab.',
-                    ], 400);
-                }
-                return back()->withErrors(['action' => 'Presensi ini tidak sedang berstatus di dalam lab.']);
+                $err = 'Presensi ini tidak sedang berstatus di dalam lab.';
+                return $wantsJson
+                    ? response()->json(['success' => false, 'message' => $err], 400)
+                    : back()->withErrors(['action' => $err]);
             }
 
+            $exitGuardId = !$isAdmin
+                ? $user->id
+                : ($presensi->satpam_keluar_id ?? $presensi->satpam_masuk_id);
+
             $presensi->update([
-                'satpam_keluar_id' => Auth::id(),
+                'satpam_keluar_id' => $exitGuardId,
                 'jam_keluar' => now('Asia/Jakarta'),
                 'status_presensi' => 'selesai',
             ]);
             $message = 'Presensi keluar berhasil dicatat oleh satpam.';
         } else {
-            // Pastikan presensi dalam status menunggu konfirmasi
-            if (!in_array($presensi->status_presensi, ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar'])) {
-                if ($request->ajax()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Presensi ini sudah dikonfirmasi atau tidak valid.',
-                    ], 400);
-                }
-                return back()->withErrors(['action' => 'Presensi ini sudah dikonfirmasi atau tidak valid.']);
+            if (!in_array($presensi->status_presensi, ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar'], true)) {
+                $err = 'Presensi ini sudah dikonfirmasi atau tidak valid.';
+                return $wantsJson
+                    ? response()->json(['success' => false, 'message' => $err], 400)
+                    : back()->withErrors(['action' => $err]);
+            }
+
+            $assignedGuardId = $presensi->status_presensi === 'menunggu_konfirmasi_masuk'
+                ? $presensi->satpam_masuk_id
+                : $presensi->satpam_keluar_id;
+
+            if (!$isAdmin && $assignedGuardId !== null && (int) $assignedGuardId !== (int) $user->id) {
+                $err = 'Presensi ini ditugaskan ke petugas satpam lain. Silakan klaim tugas terlebih dahulu.';
+                return $wantsJson
+                    ? response()->json(['success' => false, 'message' => $err], 403)
+                    : back()->withErrors(['action' => $err]);
             }
 
             if ($request->action === 'approve') {
                 if ($presensi->status_presensi === 'menunggu_konfirmasi_masuk') {
-                    // Konfirmasi presensi masuk
                     $presensi->update([
+                        'satpam_masuk_id' => !$isAdmin ? $user->id : $presensi->satpam_masuk_id,
                         'jam_masuk' => now('Asia/Jakarta'),
                         'status_presensi' => 'didalam',
                     ]);
                     $message = 'Presensi masuk berhasil dikonfirmasi.';
                 } elseif ($presensi->status_presensi === 'menunggu_konfirmasi_keluar') {
-                    // Konfirmasi presensi keluar
                     $presensi->update([
-                        'satpam_keluar_id' => Auth::id(),
+                        'satpam_keluar_id' => !$isAdmin ? $user->id : ($presensi->satpam_keluar_id ?? $presensi->satpam_masuk_id),
                         'jam_keluar' => now('Asia/Jakarta'),
                         'status_presensi' => 'selesai',
                     ]);
                     $message = 'Presensi keluar berhasil dikonfirmasi.';
                 }
             } elseif ($request->action === 'reject') {
-                // Tolak presensi - kembalikan ke status sebelumnya agar record harian tidak hilang
                 if ($presensi->status_presensi === 'menunggu_konfirmasi_masuk') {
                     $presensi->update([
                         'satpam_masuk_id' => null,
@@ -332,7 +524,6 @@ class PresensiController extends Controller
                     ]);
                     $message = 'Presensi masuk ditolak.';
                 } elseif ($presensi->status_presensi === 'menunggu_konfirmasi_keluar') {
-                    // Kembalikan ke status didalam
                     $presensi->update([
                         'satpam_keluar_id' => null,
                         'status_presensi' => 'didalam',
@@ -342,7 +533,7 @@ class PresensiController extends Controller
             }
         }
 
-        if ($request->ajax()) {
+        if ($wantsJson) {
             return response()->json([
                 'success' => true,
                 'message' => $message,
@@ -354,27 +545,34 @@ class PresensiController extends Controller
 
     public function assignSatpam(Request $request, $id)
     {
+        $user = Auth::user();
+        $wantsJson = $request->ajax() || $request->wantsJson();
+
+        if ($this->isAdminRole($user)) {
+            $err = 'Administrator dapat langsung mengonfirmasi presensi tanpa perlu klaim petugas satpam.';
+            return $wantsJson
+                ? response()->json(['success' => false, 'message' => $err], 422)
+                : back()->withErrors(['presensi' => $err]);
+        }
+
         $presensi = PresensiLab::findOrFail($id);
 
-        if (!in_array($presensi->status_presensi, ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar'])) {
-            if ($request->ajax()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Presensi ini tidak berada dalam status menunggu konfirmasi.',
-                ], 400);
-            }
-            return back()->withErrors(['presensi' => 'Presensi ini tidak berada dalam status menunggu konfirmasi.']);
+        if (!in_array($presensi->status_presensi, ['menunggu_konfirmasi_masuk', 'menunggu_konfirmasi_keluar'], true)) {
+            $err = 'Presensi ini tidak berada dalam status menunggu konfirmasi.';
+            return $wantsJson
+                ? response()->json(['success' => false, 'message' => $err], 400)
+                : back()->withErrors(['presensi' => $err]);
         }
 
         if ($presensi->status_presensi === 'menunggu_konfirmasi_masuk') {
-            $presensi->update(['satpam_masuk_id' => Auth::id()]);
+            $presensi->update(['satpam_masuk_id' => $user->id]);
             $message = 'Satpam bertugas berhasil diperbarui untuk presensi masuk.';
         } else {
-            $presensi->update(['satpam_keluar_id' => Auth::id()]);
+            $presensi->update(['satpam_keluar_id' => $user->id]);
             $message = 'Satpam bertugas berhasil diperbarui untuk presensi keluar.';
         }
 
-        if ($request->ajax()) {
+        if ($wantsJson) {
             return response()->json([
                 'success' => true,
                 'message' => $message,
