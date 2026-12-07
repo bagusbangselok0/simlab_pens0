@@ -400,33 +400,71 @@
         }
 
         /* Bottom Panels Sub-bar, Tabs & Tables */
-        .plp-tabs .nav-link {
+        html .nav-pills.plp-tabs {
+            --bs-nav-pills-border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 3px;
+            padding: 3px;
+            border-radius: 999px;
+            background-color: rgba(15, 23, 42, 0.05);
+            border: 1px solid rgba(15, 23, 42, 0.07);
+        }
+
+        html[data-bs-theme="dark"] .nav-pills.plp-tabs {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        html .nav-pills.plp-tabs .nav-item {
+            margin-left: 0 !important;
+        }
+
+        html .nav-pills.plp-tabs .nav-link,
+        html[data-bs-theme="dark"] .nav-pills.plp-tabs .nav-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.32rem;
+            white-space: nowrap;
+            line-height: 1.2;
             color: var(--bs-secondary-color, #64748b);
             background: transparent;
             border: 1px solid transparent;
-            border-radius: 999px;
-            font-size: 0.8rem;
-            padding: 0.32rem 0.85rem;
+            border-radius: 999px !important;
+            font-size: 0.78rem;
+            padding: 0.3rem 0.78rem;
             transition: all 0.2s ease;
         }
 
-        .plp-tabs .nav-link:hover {
+        html .nav-pills.plp-tabs .nav-link i,
+        html[data-bs-theme="dark"] .nav-pills.plp-tabs .nav-link i {
+            margin-right: 0 !important;
+            font-size: 0.82rem;
+            width: auto;
+            height: auto;
+            line-height: 1;
+        }
+
+        html .nav-pills.plp-tabs .nav-link:hover {
             color: var(--bs-primary, #435ebe);
             background-color: rgba(var(--bs-primary-rgb), 0.08);
         }
 
-        .plp-tabs .nav-link.active {
+        html .nav-pills.plp-tabs .nav-link.active,
+        html[data-bs-theme="dark"] .nav-pills.plp-tabs .nav-link.active {
             color: #ffffff !important;
             background-color: var(--bs-primary, #435ebe) !important;
             border-color: var(--bs-primary, #435ebe) !important;
-            box-shadow: 0 2px 8px rgba(var(--bs-primary-rgb), 0.32);
+            box-shadow: 0 2px 6px rgba(var(--bs-primary-rgb), 0.28) !important;
         }
 
-        [data-bs-theme="dark"] .plp-tabs .nav-link {
+        html[data-bs-theme="dark"] .nav-pills.plp-tabs .nav-link {
             color: #94a3b8;
         }
 
-        [data-bs-theme="dark"] .plp-tabs .nav-link:hover {
+        html[data-bs-theme="dark"] .nav-pills.plp-tabs .nav-link:hover {
             color: #e2e8f0;
             background-color: rgba(255, 255, 255, 0.06);
         }
@@ -660,31 +698,32 @@
                 padding: 1.1rem 0.85rem;
             }
 
-            .plp-tabs {
+            html .nav-pills.plp-tabs,
+            html[data-bs-theme="dark"] .nav-pills.plp-tabs {
                 width: 100%;
                 display: flex;
-                gap: 0.4rem;
-                background-color: rgba(15, 23, 42, 0.04);
-                padding: 0.25rem;
+                flex-wrap: nowrap;
+                gap: 3px;
+                padding: 3px;
                 border-radius: 999px;
             }
 
-            [data-bs-theme="dark"] .plp-tabs {
-                background-color: rgba(255, 255, 255, 0.04);
-            }
-
-            .plp-tabs .nav-item {
+            html .nav-pills.plp-tabs .nav-item {
                 flex: 1 1 0;
+                min-width: 0;
                 margin-left: 0 !important;
             }
 
-            .plp-tabs .nav-link {
+            html .nav-pills.plp-tabs .nav-link,
+            html[data-bs-theme="dark"] .nav-pills.plp-tabs .nav-link {
                 width: 100%;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                padding: 0.42rem 0.65rem;
-                font-size: 0.78rem;
+                padding: 0.32rem 0.55rem;
+                font-size: 0.74rem;
+                min-height: 30px;
+                border-radius: 999px !important;
             }
 
             .plp-subbar {

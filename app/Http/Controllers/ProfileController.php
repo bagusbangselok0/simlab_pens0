@@ -15,7 +15,7 @@ class ProfileController extends Controller
     public function index()
     {
         $title = 'Profil Saya';
-        $user = User::where('id', Auth::id())->with('jabatan', 'role')->firstOrFail(); // Pastikan user ada, jika tidak akan 404
+        $user = User::where('id', Auth::id())->with(['jabatan', 'role', 'prodi'])->firstOrFail();
 
         return view('pages.profile.index', compact('title', 'user'));
     }
@@ -83,22 +83,27 @@ class ProfileController extends Controller
 
     public function updateNoHp(Request $request)
     {
-        $request->validate([
-            'no_hp' => 'nullable|string|max:15',
+        $validated = $request->validate([
+            'no_hp' => ['nullable', 'string', 'max:25', 'regex:/^[0-9+\-\s()]+$/'],
+        ], [
+            'no_hp.max' => 'Nomor handphone maksimal 25 karakter.',
+            'no_hp.regex' => 'Nomor handphone hanya boleh berisi angka, spasi, atau tanda + / -.',
         ]);
 
         $user = User::findOrFail(Auth::id());
-        $user->no_hp = $request->no_hp;
+        $cleanPhone = isset($validated['no_hp']) ? trim((string) $validated['no_hp']) : '';
+        $user->no_hp = $cleanPhone !== '' ? $cleanPhone : null;
         $user->save();
 
         if ($request->ajax()) {
             return response()->json([
                 'success' => true,
-                'message' => 'No Handphone berhasil diperbarui',
+                'no_hp' => $user->no_hp,
+                'message' => 'No. Handphone / WhatsApp berhasil diperbarui.',
             ]);
         }
 
-        return back()->with('success', 'No Handphone berhasil diperbarui');
+        return back()->with('success', 'No. Handphone / WhatsApp berhasil diperbarui.');
     }
 
     public function uploadFileTtd(Request $request, $id, SignatureStorageService $storage)
@@ -154,18 +159,37 @@ class ProfileController extends Controller
 
     public function updatePhoto(Request $request, $id)
     {
+        if ((int) Auth::id() !== (int) $id) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized action.'], 403);
+        }
+
         $request->validate([
             'photo' => 'required|image|mimes:jpeg,png,jpg|max:1024', // max 1MB
+        ], [
+            'photo.required' => 'Pilih berkas foto profil terlebih dahulu.',
+            'photo.image' => 'Berkas harus berupa gambar (PNG/JPG/JPEG).',
+            'photo.mimes' => 'Format foto harus PNG, JPG, atau JPEG.',
+            'photo.max' => 'Ukuran foto profil maksimal 1MB.',
         ]);
 
         $user = User::findOrFail($id);
 
         if ($request->hasFile('photo')) {
             $file = $request->file('photo');
-            $filename = time() . '_' . $user->nama_asli . '.' . $file->getClientOriginalExtension();
+            $extension = strtolower($file->getClientOriginalExtension());
+            $safeExt = in_array($extension, ['png', 'jpg', 'jpeg'], true) ? $extension : 'jpg';
+            $filename = 'photo_' . $user->id . '_' . time() . '.' . $safeExt;
 
             // Kompresi gambar menggunakan GD
-            $image = imagecreatefromstring(file_get_contents($file->getRealPath()));
+            $rawBytes = @file_get_contents($file->getRealPath());
+            $image = $rawBytes !== false ? @imagecreatefromstring($rawBytes) : false;
+            if ($image === false) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal membaca berkas gambar. Pastikan file foto tidak rusak.',
+                ], 422);
+            }
+
             $width = imagesx($image);
             $height = imagesy($image);
 
@@ -173,14 +197,13 @@ class ProfileController extends Controller
             $maxSize = 800;
             if ($width > $maxSize || $height > $maxSize) {
                 $ratio = min($maxSize / $width, $maxSize / $height);
-                $newWidth = $width * $ratio;
-                $newHeight = $height * $ratio;
+                $newWidth = max(1, (int) round($width * $ratio));
+                $newHeight = max(1, (int) round($height * $ratio));
 
                 $resizedImage = imagecreatetruecolor($newWidth, $newHeight);
 
                 // Pertahankan transparansi untuk PNG
-                $extension = strtolower($file->getClientOriginalExtension());
-                if ($extension == 'png') {
+                if ($safeExt === 'png') {
                     imagealphablending($resizedImage, false);
                     imagesavealpha($resizedImage, true);
                     $transparent = imagecolorallocatealpha($resizedImage, 255, 255, 255, 127);
@@ -188,6 +211,7 @@ class ProfileController extends Controller
                 }
 
                 imagecopyresampled($resizedImage, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+                imagedestroy($image);
                 $image = $resizedImage;
             }
 
@@ -198,29 +222,36 @@ class ProfileController extends Controller
             }
 
             $path = $storagePath . '/' . $filename;
-            $extension = strtolower($file->getClientOriginalExtension());
-            if ($extension == 'png') {
+            if ($safeExt === 'png') {
                 imagealphablending($image, false);
                 imagesavealpha($image, true);
-                imagepng($image, $path, 7); // PNG quality 0-9, 7 ≈ 75% quality
+                imagepng($image, $path, 7);
             } else {
-                imagejpeg($image, $path, 75); // JPEG quality 75%
+                imagejpeg($image, $path, 75);
             }
 
             imagedestroy($image);
 
             // Hapus foto lama jika ada
             if ($user->photo && file_exists(public_path('storage/photo_profile/' . $user->photo))) {
-                unlink(public_path('storage/photo_profile/' . $user->photo));
+                @unlink(public_path('storage/photo_profile/' . $user->photo));
             }
 
-            // Simpan nama file ke database
             $user->photo = $filename;
             $user->save();
 
-            return response()->json(['success' => true, 'message' => 'Foto profil berhasil diperbarui']);
+            SecurityAudit::log('user_photo_updated', [
+                'target_user_id' => $user->id,
+                'filename' => $filename,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'photo_url' => $user->photo_url,
+                'message' => 'Foto profil berhasil diperbarui.',
+            ]);
         }
 
-        return response()->json(['success' => false, 'message' => 'Gagal mengunggah foto profil'], 400);
+        return response()->json(['success' => false, 'message' => 'Gagal mengunggah foto profil.'], 400);
     }
 }
