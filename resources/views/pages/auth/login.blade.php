@@ -10,6 +10,54 @@
     <link rel="stylesheet" crossorigin href="{{ asset('mazer/compiled/css/app.css') }}">
     <link rel="stylesheet" crossorigin href="{{ asset('mazer/compiled/css/app-dark.css') }}">
     <link rel="stylesheet" crossorigin href="{{ asset('mazer/compiled/css/auth.css') }}">
+    <style>
+        .has-pwd-toggle input[type="password"]::-ms-reveal,
+        .has-pwd-toggle input[type="password"]::-ms-clear,
+        .has-pwd-toggle input[type="text"]::-ms-reveal,
+        .has-pwd-toggle input[type="text"]::-ms-clear {
+            display: none;
+        }
+
+        .form-group.has-pwd-toggle .form-control.form-control-xl {
+            padding-right: 3.25rem !important;
+        }
+
+        .form-group.has-pwd-toggle .form-control.is-invalid {
+            background-image: none !important;
+        }
+
+        .auth-pwd-toggle {
+            position: absolute;
+            top: 0;
+            right: 0.35rem;
+            height: calc(3.5rem + 2px);
+            width: 2.65rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: 0;
+            padding: 0;
+            color: #94a3b8;
+            font-size: 1.25rem;
+            cursor: pointer;
+            z-index: 4;
+            transition: color 0.15s ease;
+        }
+
+        .auth-pwd-toggle:hover,
+        .auth-pwd-toggle:focus-visible {
+            color: var(--bs-primary, #435ebe);
+            outline: none;
+        }
+
+        .auth-pwd-toggle .bi {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+    </style>
 </head>
 
 <body>
@@ -56,12 +104,16 @@
                             </div>
                             <div class="invalid-feedback email-error"></div>
                         </div>
-                        <div class="form-group position-relative has-icon-left mb-4">
+                        <div class="form-group position-relative has-icon-left has-pwd-toggle mb-4">
                             <input type="password" class="form-control form-control-xl" placeholder="password"
                                 name="password" id="password">
                             <div class="form-control-icon">
                                 <i class="bi bi-shield-lock"></i>
                             </div>
+                            <button type="button" class="auth-pwd-toggle" data-target="#password"
+                                aria-label="Tampilkan password" title="Tampilkan password">
+                                <i class="bi bi-eye"></i>
+                            </button>
                             <div class="invalid-feedback password-error"></div>
                         </div>
                         <div class="form-check form-check-lg d-flex align-items-end">
@@ -130,6 +182,27 @@
     <script src="{{ asset('mazer/assets/static/js/initTheme.js') }}"></script>
     <script src="{{ asset('bootstrap/js/jquery-3.7.1.js') }}"></script>
     <script src="{{ asset('mazer/compiled/js/app.js') }}"></script>
+    <script>
+        document.querySelectorAll('.auth-pwd-toggle').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                const input = document.querySelector(this.dataset.target);
+                const icon = this.querySelector('i');
+                if (!input) return;
+
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+
+                if (icon) {
+                    icon.classList.toggle('bi-eye', !show);
+                    icon.classList.toggle('bi-eye-slash', show);
+                }
+
+                const label = show ? 'Sembunyikan password' : 'Tampilkan password';
+                this.setAttribute('aria-label', label);
+                this.setAttribute('title', label);
+            });
+        });
+    </script>
     <script>
         $(document).ready(function() {
             // Handle form submission with AJAX
